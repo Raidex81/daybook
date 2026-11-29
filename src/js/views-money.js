@@ -1,0 +1,152 @@
+// View: Expenses — wallets (shareable), monthly budget, categories and charts.
+'use strict';
+let walletSel = null, moneyMonth = null, entryType = 'out';
+const CAT_COLORS = ['#2f6fed', '#e8930c', '#2e9e5b', '#0f9d8a', '#e5534b', '#7c5ce6', '#d6458f', '#475569', '#b7791f', '#3a86c8', '#8a94a6'];
+
+function ensureWallet() {
+  let ws = Q.wallets();
+  if (!ws.length) ws = [Store.create('wallet', t('My expenses'), { budget: 0, entries: [], order: 0 })];
+  if (!walletSel || !ws.find(w => w.id === walletSel)) walletSel = ws[0].id;
+  return ws;
+}
+function monthTotals(w, mk) {
+  let out = 0, inc = 0; const cats = {};
+  for (const e of w.data.entries || []) {
+    if (!e.date.startsWith(mk)) continue;
+    const a = +e.amount || 0;
+    if (e.type === 'in') inc += a; else { out += a; cats[e.category] = (cats[e.category] || 0) + a; }
+  }
+  return { out, inc, cats };
+}
+
+V.money = {
+  title: () => t('Expenses'),
+  sub: () => t('Everything adds up on its own'),
+  render(el) {
+    const { esc, icon, money } = U;
+    const ws = ensureWallet();
+    const w = Store.get(walletSel);
+    if (!moneyMonth) moneyMonth = Q.monthKey();
+    const [yy, mm] = moneyMonth.split('-').map(Number);
+    const tot = monthTotals(w, moneyMonth);
+    const budget = +w.data.budget || 0;
+    const pct = budget ? Math.min(100, Math.round(tot.out / budget * 100)) : 0;
+    const cats = Object.entries(tot.cats).sort((a, b) => b[1] - a[1]);
+    const maxCat = cats.length ? cats[0][1] : 1;
+    const entries = (w.data.entries || []).filter(e => e.date.startsWith(moneyMonth)).sort((a, b) => b.date.localeCompare(a.date) || (b.ts || 0) - (a.ts || 0));
+    const s = Store.settings();
+    const ro = !Store.canEdit(w);
+    const catList = entryType === 'in' ? D.INCOME_CATS.map(c => t(c)) : s.categories;
+    const colorOf = (c) => CAT_COLORS[Math.max(0, s.categories.indexOf(c)) % CAT_COLORS.length];
+
+    el.innerHTML = `
+      <div class="toolbar">
+        <div class="seg" role="tablist">${ws.map(x => `<button class="${x.id === walletSel ? 'on' : ''}" data-w="${esc(x.id)}">${esc(x.title)}</button>`).join('')}</div>
+        <button class="icon-btn" data-new-w title="${esc(t('New wallet'))}" aria-label="${esc(t('New wallet'))}">${icon('plus')}</button>
+        ${UI.shareBadge(w)}<span class="sp"></span>
+        <button class="icon-btn" data-mm="-1" aria-label="${esc(t('Previous month'))}">${icon('left')}</button>
+        <strong style="min-width:150px;text-align:center">${esc(U.monthName(mm - 1))} ${yy}</strong>
+        <button class="icon-btn" data-mm="1" aria-label="${esc(t('Next month'))}">${icon('right')}</button>
+        ${Store.mine(w) ? UI.shareBtn(w) : ''}
+        <button class="icon-btn" data-csv title="${esc(t('Export for Excel / Google Sheets'))}" aria-label="${esc(t('Export'))}">${icon('down')}</button>
+        ${Store.mine(w) ? `<button class="icon-btn" data-edit-w title="${esc(t('Rename or delete wallet'))}" aria-label="${esc(t('Edit'))}">${icon('edit')}</button>` : UI.delBtn(w)}
+      </div>
+      <div class="cols">
+        <div class="stack">
+          <div class="card tape" style="--c:var(--leaf)">
+            <div class="row" style="align-items:flex-end"><div><small class="muted">${esc(t('Spent'))}</small><div class="big">${esc(money(tot.out))}</div></div><span class="sp"></span>
+              <div class="num"><small class="muted">${esc(t('Income'))}</small><div><b class="amt-in">${esc(money(tot.inc))}</b></div></div>
+              <div class="num"><small class="muted">${esc(t('Balance'))}</small><div><b>${esc(money(tot.inc - tot.out))}</b></div></div></div>
+            ${budget ? `<div class="meter ${tot.out > budget ? 'over' : ''}"><i style="width:${pct}%"></i></div><div class="small muted">${esc(tot.out > budget ? t('{x} over the budget of {b}', { x: money(tot.out - budget), b: money(budget) }) : t('{x} left of {b}', { x: money(budget - tot.out), b: money(budget) }))}</div>` : ''}
+            ${ro ? '' : `<button class="btn ghost small" data-budget style="margin-top:6px;padding:0 6px">${esc(budget ? t('Change monthly budget') : t('Set a monthly budget'))}</button>`}
+          </div>
+          ${ro ? '' : `<form class="card" id="ef"><h3>${esc(t('Add'))}<span class="sp"></span><span class="seg"><button type="button" class="${entryType === 'out' ? 'on' : ''}" data-type="out">${esc(t('Expense'))}</button><button type="button" class="${entryType === 'in' ? 'on' : ''}" data-type="in">${esc(t('Income'))}</button></span></h3>
+            <div class="fgrid">
+              <label class="f">${esc(t('Amount'))} (${esc(s.currency)})<input class="i" name="amount" type="text" inputmode="decimal" pattern="[0-9]+([.,][0-9]{1,2})?" required placeholder="0,00" autocomplete="off"></label>
+              <label class="f">${esc(t('Category'))}<select class="i" name="category">${catList.map(c => `<option>${esc(c)}</option>`).join('')}</select></label>
+              <label class="f">${esc(t('Date'))}<input class="i" type="date" name="date" value="${moneyMonth === Q.monthKey() ? U.iso() : moneyMonth + '-01'}" required></label>
+            </div>
+            <div class="add-row"><input class="i" name="note" maxlength="140" placeholder="${esc(t('What was it? (optional)'))}"><button class="btn pri">${icon('plus')}${esc(t('Add'))}</button></div>
+          </form>`}
+          <div class="card"><h3>${esc(t('This month'))}<span class="sp"></span><span class="pill">${esc(tn(entries.length, 'entry', 'entries'))}</span></h3>
+            ${entries.length ? `<div class="scroll"><table class="t"><thead><tr><th>${esc(t('Date'))}</th><th>${esc(t('Category'))}</th><th>${esc(t('Note'))}</th><th class="num">${esc(t('Amount'))}</th><th></th></tr></thead><tbody>
+              ${entries.map(e => `<tr><td>${esc(U.fmtDate(e.date, { day: 'numeric', month: 'short' }))}</td><td><span class="pill" style="border-color:${colorOf(e.category)}">${esc(e.category)}</span></td><td>${esc(e.note || '')}${e.by ? ` <span class="small muted">· ${esc(e.by)}</span>` : ''}</td>
+                <td class="num ${e.type === 'in' ? 'amt-in' : 'amt-out'}">${e.type === 'in' ? '+' : '−'}${esc(money(e.amount))}</td><td>${ro ? '' : `<button class="icon-btn" data-rm-e="${esc(e.id)}" aria-label="${esc(t('Delete'))}">${icon('trash')}</button>`}</td></tr>`).join('')}
+            </tbody></table></div>` : `<p class="muted">${esc(t('Nothing recorded this month.'))}</p>`}
+          </div>
+        </div>
+        <div class="stack">
+          <div class="card"><h3>${esc(t('By category'))}</h3>
+            ${cats.length ? `<div class="bars">${cats.map(([c, v]) => `<div class="b" style="--c:${colorOf(c)}"><span>${esc(c)}</span><span class="track"><span class="fill" style="width:${Math.max(3, v / maxCat * 100)}%;display:block"></span></span><span class="num">${esc(money(v))}</span></div>`).join('')}</div>` : `<p class="muted">${esc(t('Your spending by category shows here.'))}</p>`}
+          </div>
+          <div class="card"><h3>${esc(t('Last 6 months'))}<span class="sp"></span><span class="small muted"><span style="color:#e5534b">■</span> ${esc(t('Spent'))} <span style="color:var(--leaf)">■</span> ${esc(t('Income'))}</span></h3><div class="fig" id="mfig"><svg></svg></div></div>
+        </div>
+      </div>`;
+
+    el.querySelectorAll('[data-w]').forEach(b => b.onclick = () => { walletSel = b.dataset.w; V.money.render(el); });
+    el.querySelectorAll('[data-mm]').forEach(b => b.onclick = () => { const d = new Date(yy, mm - 1 + Number(b.dataset.mm), 1); moneyMonth = Q.monthKey(d); V.money.render(el); });
+    el.querySelectorAll('[data-type]').forEach(b => b.onclick = () => { entryType = b.dataset.type; V.money.render(el); });
+    el.querySelector('[data-new-w]').onclick = () => promptText(t('New wallet'), t('e.g. Household, Holidays, Kids'), '', (v) => { const n = Store.create('wallet', v, { budget: 0, entries: [], order: ws.length }); walletSel = n.id; });
+    const ew = el.querySelector('[data-edit-w]');
+    if (ew) ew.onclick = () => U.modal(`<h2>${esc(t('Wallet'))}</h2><form class="stack" id="wf"><label class="f">${esc(t('Name'))}<input class="i" name="n" value="${esc(w.title)}" maxlength="60" required></label>
+      <div class="row"><button type="button" class="btn danger" data-del-w>${icon('trash')}${esc(t('Delete wallet'))}</button><span class="sp"></span><button type="button" class="btn" data-x>${esc(t('Cancel'))}</button><button class="btn pri">${esc(t('Save'))}</button></div></form>`, (c) => {
+      c.querySelector('[data-x]').onclick = U.closeModal;
+      c.querySelector('#wf').onsubmit = (e) => { e.preventDefault(); Store.update(w.id, { title: new FormData(e.target).get('n') }); U.closeModal(); };
+      c.querySelector('[data-del-w]').onclick = async () => { U.closeModal(); if (await U.ask(t('Delete this wallet?'), t('All its entries will be deleted too.'))) { const undo = Store.remove(w.id); walletSel = null; U.toast(t('Wallet deleted'), { label: t('Undo'), run: undo }); } };
+    });
+    const bb = el.querySelector('[data-budget]');
+    if (bb) bb.onclick = () => promptText(t('Monthly budget'), '0', String(budget || ''), (v) => Store.update(w.id, d => { d.budget = Math.max(0, parseFloat(v.replace(',', '.')) || 0); }), 'number');
+    const ef = el.querySelector('#ef');
+    if (ef) ef.onsubmit = (e) => {
+      e.preventDefault(); const f = new FormData(ef);
+      const amount = Math.round(parseFloat(String(f.get('amount')).replace(',', '.')) * 100) / 100;
+      if (!(amount > 0)) return;
+      const by = (w.shares || []).length || !Store.mine(w) ? (Store.settings().name || '') : '';
+      Store.update(w.id, d => { (d.entries = d.entries || []).push({ id: U.uid(), ts: Date.now(), type: entryType, amount, category: f.get('category'), date: f.get('date'), note: f.get('note') || '', by }); });
+      U.toast(t('Added {x}', { x: U.money(amount) }));
+    };
+    el.querySelectorAll('[data-rm-e]').forEach(b => b.onclick = () => {
+      let removed;
+      Store.update(w.id, d => { const i = d.entries.findIndex(x => x.id === b.dataset.rmE); removed = d.entries.splice(i, 1)[0]; });
+      U.toast(t('Entry deleted'), { label: t('Undo'), run: () => Store.update(w.id, d => d.entries.push(removed)) });
+    });
+    el.querySelector('[data-csv]').onclick = () => exportExpenses(w);
+
+    // 6-month column chart, drawn at real size.
+    const fig = el.querySelector('#mfig'), svg = fig.querySelector('svg');
+    const months = Array.from({ length: 6 }, (_, k) => { const d = new Date(yy, mm - 6 + k, 1); return { d, k: Q.monthKey(d), ...monthTotals(w, Q.monthKey(d)) }; });
+    const draw = () => {
+      const W = fig.clientWidth, H = fig.clientHeight; if (!W) return;
+      const max = Math.max(1, ...months.map(m => Math.max(m.out, m.inc)));
+      const padB = 26, padT = 18, gw = W / 6, bw = Math.min(26, gw / 3.2);
+      const y = (v) => H - padB - (v / max) * (H - padB - padT);
+      svg.innerHTML = `<line x1="0" x2="${W}" y1="${H - padB}" y2="${H - padB}" stroke="var(--line)" stroke-width="1"/>` + months.map((m, i) => {
+        const cx = gw * i + gw / 2;
+        return `<rect x="${cx - bw - 2}" y="${y(m.out)}" width="${bw}" height="${H - padB - y(m.out)}" rx="5" fill="#e5534b"><title>${U.esc(U.money(m.out))}</title></rect>
+          <rect x="${cx + 2}" y="${y(m.inc)}" width="${bw}" height="${H - padB - y(m.inc)}" rx="5" fill="var(--leaf)"><title>${U.esc(U.money(m.inc))}</title></rect>
+          <text x="${cx}" y="${H - 8}" text-anchor="middle" font-size="12" fill="var(--ink2)">${U.esc(U.monthName(m.d.getMonth(), 'short').replace('.', ''))}</text>
+          ${W > 420 && m.out ? `<text x="${cx - bw / 2 - 2}" y="${y(m.out) - 5}" text-anchor="middle" font-size="10.5" fill="var(--ink2)">${Math.round(m.out)}</text>` : ''}`;
+      }).join('');
+    };
+    const ro2 = new ResizeObserver(draw); ro2.observe(fig); draw();
+  }
+};
+
+function promptText(title, placeholder, value, done, type = 'text') {
+  const { esc } = U;
+  U.modal(`<h2>${esc(title)}</h2><form class="stack" id="ptf"><input class="i" name="v" type="text" ${type === 'number' ? 'inputmode="decimal" pattern="[0-9]+([.,][0-9]{1,2})?"' : 'maxlength="80"'} required value="${esc(value)}" placeholder="${esc(placeholder)}">
+    <div class="row end"><button type="button" class="btn" data-x>${esc(t('Cancel'))}</button><button class="btn pri">${esc(t('Save'))}</button></div></form>`, (c) => {
+    c.querySelector('[data-x]').onclick = U.closeModal;
+    c.querySelector('#ptf').onsubmit = (e) => { e.preventDefault(); const v = String(new FormData(e.target).get('v')).trim(); if (v) { U.closeModal(); done(v); } };
+  });
+}
+window.promptText = promptText;
+
+// CSV that opens directly in Excel and Google Sheets (also pastes into the Daybook workbook).
+async function exportExpenses(w) {
+  const rows = [[t('Date'), t('Type'), t('Category'), t('Note'), t('Amount'), t('By')]];
+  (w.data.entries || []).slice().sort((a, b) => a.date.localeCompare(b.date)).forEach(e => rows.push([e.date, e.type === 'in' ? t('Income') : t('Expense'), e.category, e.note || '', (e.type === 'in' ? 1 : -1) * e.amount, e.by || '']));
+  const p = await window.daybook.saveFile({ name: `${w.title} - ${t('Expenses')}.csv`, data: U.toCsv(rows) });
+  if (p) U.toast(t('Saved'));
+}
+window.exportExpenses = exportExpenses;

@@ -1,0 +1,91 @@
+# Daybook
+
+An interactive digital diary for your daily routine, in English, Portuguese and Czech. It keeps plans, routines, expenses, menus, lists and notes in one place, and you can share any of them with the people you choose.
+
+Daybook runs on Windows and macOS (Electron). All data is saved on the computer first, so it works offline. If you set up a free Supabase project, people can create accounts and share items with each other.
+
+## What's inside
+
+| Section | What it does |
+|---|---|
+| Today | Your plans, habits, routine, menu and a quick note for the day, on one page |
+| Plans & calendar | Month calendar. Plans can have times, colours and repeats. Quick add understands "18:30 Dentist" |
+| Lists | To-do and shopping lists you tick off |
+| Routines & habits | Morning and evening routines, plus habit streaks for the week |
+| Notes | A lined page for each day. Type on it, or write with a pen or finger (pressure-sensitive), and decorate it with stickers |
+| Expenses | Wallets, a monthly budget, categories, a 6-month chart and CSV export |
+| Weekly menu | Lunch and dinner for each day. Can fill empty days with ideas and turn the week into a shopping list |
+| Food ideas | 15 basic recipes, plus your own. "Pick for me", add to the menu or to the shopping list |
+| Checklists | Ready-made lists for moving house, travelling, the start of the school year and a party at home |
+| Sticker pack | Colours, icons, banners and labels as transparent PNGs, with your name and currency built in |
+| Print templates | A4 weekly menu, shopping list, routines, weekly schedule and checklist. Print them, or save them as PDF |
+| Tables | An Excel / Google Sheets workbook (expenses and habits, with formulas and charts), plus CSV export |
+| People & sharing | Accounts, your people, and what is shared by you or with you |
+| Settings | Name, language, currency and categories (you write them once). Choose your sections, keyboard or pen, colour and theme. Backups |
+| Welcome guide | How to open Daybook, how to save a copy, and the two ways to use it |
+
+## Run it on your computer
+
+1. Install **Node.js 20 or newer** from nodejs.org.
+2. In PowerShell:
+   ```powershell
+   cd C:\Daybook
+   npm.cmd install
+   npm.cmd start
+   ```
+
+## Turn on sharing (one time, about 10 minutes)
+
+1. Go to supabase.com and create a **new project** (the free tier is enough). Use its own project rather than one shared with another app.
+2. Open **SQL Editor › New query**. Paste everything from `supabase/migrations/001_daybook.sql` and press **Run**.
+3. Go to **Project Settings › API**. Copy the **Project URL** and the **anon public** key into `src/js/config.js`.
+4. Go to **Authentication › Sign In / Providers › Email**:
+   - Leave **Confirm email** on if you want friends to confirm their address. Supabase's built-in mailer only sends a few emails per hour. If that's a problem, turn confirmation off or connect your own SMTP.
+   - Under **URL Configuration**, set the Site URL to anything you own (for example the Daybook GitHub page). The confirmation link only needs to open, and then people sign in inside the app.
+5. Run `npm.cmd start`, go to **People & sharing** and create your account.
+
+How sharing works:
+- Every person creates an account in their own Daybook.
+- You add a friend by the **exact email** they signed up with. Nobody can browse or search other users.
+- Press the share button on any plan, list, wallet, menu, routine, habit, recipe or note page. Tick who sees it and choose **Can view** or **Can edit**.
+- Row Level Security on the server enforces all of this. People with edit rights can change an item, but they can't delete it, take it over, or share it on.
+
+The anon key is meant to be public. It is safe to build into the installer because the database rules decide what each signed-in person can see.
+
+## Download, install and updates
+
+- **Download:** github.com/Raidex81/daybook/releases/latest. Windows: `Daybook-Setup-x.y.z.exe`. Mac: the `.dmg` for your Mac (`arm64` = Apple Silicon, `x64` = Intel).
+- The builds are unsigned. On **Windows**, SmartScreen shows a warning the first time: click "More info › Run anyway". On **macOS**, right-click Daybook › Open the first time.
+- **Updates:** Windows updates itself (Restart and update). On Mac, the app tells you when a new version is out and links to the download.
+- To publish a new version, see **RELEASE.md**.
+
+To build an installer locally without publishing it: `npm.cmd run dist:win`.
+
+## Data and backups
+
+- Your diary is saved in `%APPDATA%\Daybook\daybook-data.json` (Windows) or `~/Library/Application Support/Daybook/` (Mac).
+- The last 14 days are backed up automatically in the `backups` folder next to it.
+- **Settings › Save a copy** writes the whole diary to one file. **Open a copy** merges it back in.
+- The sign-in token is encrypted with the system keychain (Electron `safeStorage`).
+
+## Project layout
+
+```
+main.js                 window, local storage, printing/PDF, file saving (guarded IPC)
+preload.js              the small API the page can call
+src/index.html          app shell, strict Content-Security-Policy
+src/css/app.css         all styles (light/dark, pen mode, print)
+src/js/i18n*.js         English / Português / Čeština
+src/js/store.js         local-first data store
+src/js/cloud.js         Supabase auth, sync and sharing (REST, no SDK)
+src/js/views-*.js       the sections
+src/js/stickers.js      sticker pack (SVG → transparent PNG)
+supabase/migrations     database tables, rules and functions
+templates/              Excel / Google Sheets workbooks (en, pt, cs)
+.github/workflows       release build for Windows + macOS (on version tags)
+tools/make_workbook.py  regenerates the workbooks
+```
+
+## Adding a language
+
+Copy `src/js/i18n-pt.js` to a new file and translate the values (the English keys stay the same). Then add the language to `I18N.LANGS` in `src/js/i18n.js` and load the file in `src/index.html`.

@@ -1,0 +1,192 @@
+// Sync and sharing through Supabase, using its REST endpoints directly (no SDK needed).
+// Works offline-first: if there is no connection, nothing is lost — dirty items wait here.
+'use strict';
+window.Cloud = (() => {
+  const cfg = window.DAYBOOK_CONFIG || {};
+  const base = (cfg.SUPABASE_URL || '').replace(/\/+$/, '');
+  const key = cfg.SUPABASE_ANON_KEY || '';
+  const configured = /^https:\/\/[a-z0-9-]+\.supabase\.co$/i.test(base) && key.length > 20;
+  const api = window.daybook;
+
+  let session = null;           // { access_token, refresh_token, expires_at, user:{id,email} }
+  let status = configured ? 'signed-out' : 'off';
+  let statusMsg = '';
+  let syncing = null, again = false, timer = null, rounds = 0;
+  let people = [];
+  const listeners = new Set();
+  const emit = () => listeners.forEach(fn => fn(status, statusMsg));
+  const on = (fn) => { listeners.add(fn); return () => listeners.delete(fn); };
+  const setStatus = (s, m = '') => { status = s; statusMsg = m; emit(); };
+
+  // ---------- HTTP ----------
+  async function raw(path, { method = 'GET', body, headers = {}, auth = true } = {}) {
+    const h = { apikey: key, 'Content-Type': 'application/json', ...headers };
+    if (auth && session) h.Authorization = 'Bearer ' + session.access_token;
+    const res = await fetch(base + path, { method, headers: h, body: body === undefined ? undefined : JSON.stringify(body) });
+    const text = await res.text();
+    let json = null; try { json = text ? JSON.parse(text) : null; } catch { json = text; }
+    if (!res.ok) {
+      const msg = (json && (json.msg || json.message || json.error_description || json.error)) || res.statusText;
+      const err = new Error(msg); err.status = res.status; throw err;
+    }
+    return json;
+  }
+  async function req(path, opts) {
+    if (!session) throw new Error(t('Not signed in'));
+    if (session.expires_at && Date.now() / 1000 > session.expires_at - 60) await refresh();
+    try { return await raw(path, opts); }
+    catch (e) { if (e.status === 401) { await refresh(); return raw(path, opts); } throw e; }
+  }
+  async function keep(s) {
+    session = { access_token: s.access_token, refresh_token: s.refresh_token, expires_at: s.expires_at || (Math.floor(Date.now() / 1000) + (s.expires_in || 3600)), user: { id: s.user.id, email: s.user.email, name: (s.user.user_metadata || {}).display_name || '' } };
+    await api.setSession(session);
+  }
+  async function refresh() {
+    try { await keep(await raw('/auth/v1/token?grant_type=refresh_token', { method: 'POST', body: { refresh_token: session.refresh_token }, auth: false })); }
+    catch (e) { if (e.status === 400 || e.status === 401) { await signOut(true); } throw e; }
+  }
+
+  // ---------- account ----------
+  async function init() {
+    if (!configured) { setStatus('off'); return; }
+    session = await api.getSession();
+    if (session && session.user) { Store.setSync({ userId: session.user.id }); setStatus('ok'); syncSoon(200); }
+    else { session = null; setStatus('signed-out'); }
+    Store.on((what) => { if (what && typeof what === 'object') syncSoon(2500); });
+    setInterval(() => { if (session) syncSoon(0); }, 45000);
+    window.addEventListener('focus', () => { if (session) syncSoon(300); });
+    window.addEventListener('online', () => { if (session) syncSoon(300); });
+  }
+  async function afterSignIn(s) {
+    await keep(s);
+    const prev = Store.sync().userId;
+    if (prev && prev !== session.user.id) { Store.dropForeign(session.user.id); Store.setSync({ lastPull: null }); }
+    Store.setSync({ userId: session.user.id, lastPull: prev === session.user.id ? Store.sync().lastPull : null });
+    Store.claimLocal(session.user.id); // what you made before signing in becomes yours in the cloud
+    setStatus('ok');
+    await syncNow();
+  }
+  async function signUp(email, password, name) {
+    const r = await raw('/auth/v1/signup', { method: 'POST', body: { email, password, data: { display_name: name || '' } }, auth: false });
+    if (r && r.access_token) { await afterSignIn(r); return 'in'; }
+    return 'confirm'; // email confirmation is on in Supabase
+  }
+  async function signIn(email, password) {
+    await afterSignIn(await raw('/auth/v1/token?grant_type=password', { method: 'POST', body: { email, password }, auth: false }));
+  }
+  async function resetPassword(email) { await raw('/auth/v1/recover', { method: 'POST', body: { email }, auth: false }); }
+  async function signOut(silent) {
+    try { if (session && !silent) await raw('/auth/v1/logout', { method: 'POST' }); } catch {}
+    const uid = session && session.user.id;
+    session = null; await api.clearSession();
+    if (uid) Store.dropForeign(uid);             // things others shared leave with the account
+    Store.setSync({ lastPull: null });
+    people = [];
+    setStatus('signed-out');
+  }
+  const user = () => session && session.user;
+  async function setDisplayName(name) {
+    await req('/rest/v1/profiles?id=eq.' + session.user.id, { method: 'PATCH', body: { display_name: name.slice(0, 80) } });
+    session.user.name = name; await api.setSession(session);
+  }
+
+  // ---------- sync ----------
+  function syncSoon(ms) { if (!session) return; clearTimeout(timer); timer = setTimeout(syncNow, ms); }
+  async function syncNow() {
+    if (!session) return;
+    if (syncing) { again = true; return syncing; }
+    syncing = (async () => {
+      setStatus('syncing');
+      try {
+        await push();
+        await pull();
+        await reconcile(); // drops things someone stopped sharing with you
+        if (rounds++ % 6 === 0) { await loadShares(); await loadPeople(); }
+        Store.compact();
+        setStatus('ok', new Date().toLocaleTimeString(I18N.locale(), { hour: '2-digit', minute: '2-digit' }));
+      } catch (e) {
+        setStatus('error', e.message || String(e));
+      } finally {
+        syncing = null;
+        if (again) { again = false; syncSoon(500); }
+      }
+    })();
+    return syncing;
+  }
+  async function push() {
+    const dirty = Object.values(Store.raw()).filter(i => i.dirty && !i.hidden_local);
+    const mine = dirty.filter(i => Store.mine(i));
+    for (let k = 0; k < mine.length; k += 40) {
+      const chunk = mine.slice(k, k + 40);
+      const rows = await req('/rest/v1/items?on_conflict=id', {
+        method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=representation' },
+        body: chunk.map(i => ({ id: i.id, kind: i.kind, title: i.title || '', data: i.data || {}, deleted: !!i.deleted }))
+      });
+      for (const r of rows || []) Store.markClean(r.id, r.updated_at);
+    }
+    for (const i of dirty.filter(i => !Store.mine(i))) {
+      if (!i.can_edit) { Store.markClean(i.id); continue; }
+      const rows = await req('/rest/v1/items?id=eq.' + i.id, { method: 'PATCH', headers: { Prefer: 'return=representation' }, body: { title: i.title || '', data: i.data || {} } });
+      Store.markClean(i.id, rows && rows[0] && rows[0].updated_at);
+    }
+  }
+  async function pull() {
+    for (let guard = 0; guard < 40; guard++) {
+      const rows = await req('/rest/v1/rpc/pull_items', { method: 'POST', body: { since: Store.sync().lastPull } });
+      if (!rows || !rows.length) break;
+      Store.mergeRemote(rows);
+      Store.setSync({ lastPull: rows[rows.length - 1].updated_at });
+      if (rows.length < 500) break;
+    }
+  }
+  // Removes things whose owner stopped sharing them with you.
+  async function reconcile() {
+    const ids = new Set();
+    for (let off = 0; ; off += 1000) {
+      const rows = await req(`/rest/v1/items?select=id&order=id&limit=1000&offset=${off}`);
+      rows.forEach(r => ids.add(r.id));
+      if (rows.length < 1000) break;
+    }
+    const dirtyMine = new Set(Object.values(Store.raw()).filter(i => i.dirty).map(i => i.id));
+    for (const id of dirtyMine) ids.add(id);
+    Store.dropForeign(session.user.id, ids);
+  }
+  async function loadShares() {
+    const rows = await req('/rest/v1/item_shares?select=item_id,user_id,can_edit');
+    const by = {};
+    for (const r of rows) if (r.user_id !== session.user.id) (by[r.item_id] = by[r.item_id] || []).push({ user_id: r.user_id, can_edit: r.can_edit });
+    for (const it of Object.values(Store.raw())) {
+      if (!Store.mine(it)) continue;
+      const next = by[it.id] || [];
+      if (JSON.stringify(next) !== JSON.stringify(it.shares || [])) Store.setShares(it.id, next);
+    }
+  }
+
+  // ---------- people & sharing ----------
+  async function loadPeople() { people = (await req('/rest/v1/rpc/my_people', { method: 'POST', body: {} })) || []; emit(); return people; }
+  const getPeople = () => people;
+  async function addPerson(email) {
+    const found = await req('/rest/v1/rpc/find_person', { method: 'POST', body: { p_email: email } });
+    if (!found || !found.length) throw new Error(t('No Daybook account uses that email yet. Ask them to install Daybook and create an account first.'));
+    await req('/rest/v1/contacts?on_conflict=owner,contact_id', { method: 'POST', headers: { Prefer: 'resolution=ignore-duplicates' }, body: { contact_id: found[0].id } });
+    await loadPeople();
+    return found[0];
+  }
+  async function removePerson(id) { await req('/rest/v1/contacts?contact_id=eq.' + id, { method: 'DELETE' }); await loadPeople(); }
+  async function share(itemId, userId, canEdit) {
+    await syncNow(); // the item must exist in the cloud first
+    await req('/rest/v1/item_shares?on_conflict=item_id,user_id', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates' }, body: { item_id: itemId, user_id: userId, can_edit: !!canEdit } });
+    await loadShares();
+  }
+  async function unshare(itemId, userId) {
+    await req(`/rest/v1/item_shares?item_id=eq.${itemId}&user_id=eq.${userId}`, { method: 'DELETE' });
+    await loadShares();
+  }
+  async function leave(itemId) {
+    await req(`/rest/v1/item_shares?item_id=eq.${itemId}&user_id=eq.${session.user.id}`, { method: 'DELETE' });
+    Store.dropForeign(session.user.id, new Set(Object.keys(Store.raw()).filter(id => id !== itemId)));
+  }
+  const personName = (id) => { const p = people.find(x => x.id === id); return p ? (p.display_name || p.email) : t('Someone'); };
+
+  return { configured, init, on, status: () => status, statusMsg: () => statusMsg, user, signUp, signIn, signOut, resetPassword, setDisplayName, syncNow, loadPeople, getPeople, addPerson, removePerson, share, unshare, leave, personName };
+})();

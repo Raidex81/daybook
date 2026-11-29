@@ -1,0 +1,245 @@
+// Daybook — Electron main process.
+// Keeps the diary data in a local JSON file, guards IPC, and handles
+// printing, PDF export and saving files. All network traffic (Supabase sync)
+// happens in the sandboxed renderer under a strict CSP.
+'use strict';
+
+const { app, BrowserWindow, ipcMain, dialog, shell, safeStorage, Menu, net } = require('electron');
+const path = require('path');
+const fs = require('fs');
+const { pathToFileURL } = require('url');
+
+const DATA_FILE = () => path.join(app.getPath('userData'), 'daybook-data.json');
+const SESSION_FILE = () => path.join(app.getPath('userData'), 'session.bin');
+const BACKUP_DIR = () => path.join(app.getPath('userData'), 'backups');
+const INDEX = path.join(__dirname, 'src', 'index.html');
+
+let win = null;
+
+function createWindow() {
+  win = new BrowserWindow({
+    width: 1280,
+    height: 860,
+    minWidth: 380,
+    minHeight: 560,
+    title: 'Daybook',
+    backgroundColor: '#fbf7f0',
+    icon: path.join(__dirname, 'build', 'icon.png'),
+    autoHideMenuBar: true,
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.js'),
+      contextIsolation: true,
+      sandbox: true,
+      nodeIntegration: false,
+      webSecurity: true,
+      spellcheck: true
+    }
+  });
+  win.loadFile(INDEX);
+
+  // Links open in the default browser, never inside the app.
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    if (/^https:\/\//i.test(url)) shell.openExternal(url);
+    return { action: 'deny' };
+  });
+  win.webContents.on('will-navigate', (e, url) => {
+    if (!url.startsWith('file://')) { e.preventDefault(); if (/^https:\/\//i.test(url)) shell.openExternal(url); }
+  });
+}
+
+// Deny camera, mic, location etc. by default.
+app.on('web-contents-created', (_e, contents) => {
+  contents.session.setPermissionRequestHandler((_wc, permission, cb) => cb(permission === 'clipboard-sanitized-write'));
+});
+
+app.whenReady().then(() => {
+  Menu.setApplicationMenu(process.platform === 'darwin' ? Menu.buildFromTemplate([
+    { role: 'appMenu' }, { role: 'editMenu' }, { role: 'viewMenu' }, { role: 'windowMenu' }
+  ]) : null);
+  createWindow();
+  setTimeout(() => checkForUpdates(false), 4000);
+  setInterval(() => checkForUpdates(false), 6 * 60 * 60 * 1000);
+  app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
+});
+app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
+
+// ---------- IPC helpers ----------
+const INDEX_URL = pathToFileURL(INDEX).href;
+function fromApp(event) {
+  const url = String((event.senderFrame && event.senderFrame.url) || '').split('#')[0].split('?')[0];
+  return url === INDEX_URL;
+}
+function handle(channel, fn) {
+  ipcMain.handle(channel, async (event, ...args) => {
+    if (!fromApp(event)) throw new Error('Blocked IPC sender');
+    return fn(event, ...args);
+  });
+}
+function writeAtomic(file, text) {
+  const tmp = file + '.tmp';
+  fs.writeFileSync(tmp, text, 'utf8');
+  fs.renameSync(tmp, file);
+}
+function dailyBackup(text) {
+  try {
+    fs.mkdirSync(BACKUP_DIR(), { recursive: true });
+    const day = new Date().toISOString().slice(0, 10);
+    const file = path.join(BACKUP_DIR(), `daybook-${day}.json`);
+    if (!fs.existsSync(file)) {
+      fs.writeFileSync(file, text, 'utf8');
+      const all = fs.readdirSync(BACKUP_DIR()).filter(f => f.endsWith('.json')).sort();
+      while (all.length > 14) fs.unlinkSync(path.join(BACKUP_DIR(), all.shift()));
+    }
+  } catch { /* backups are best effort */ }
+}
+
+// ---------- Local data ----------
+handle('store:load', () => {
+  try { return JSON.parse(fs.readFileSync(DATA_FILE(), 'utf8')); }
+  catch { return null; }
+});
+handle('store:save', (_e, data) => {
+  const text = JSON.stringify(data);
+  if (text.length > 200 * 1024 * 1024) throw new Error('Data too large');
+  writeAtomic(DATA_FILE(), text);
+  dailyBackup(text);
+  return true;
+});
+
+// Session (Supabase refresh token) is encrypted with the OS keychain when available.
+handle('session:get', () => {
+  try {
+    const buf = fs.readFileSync(SESSION_FILE());
+    const text = safeStorage.isEncryptionAvailable() ? safeStorage.decryptString(buf) : buf.toString('utf8');
+    return JSON.parse(text);
+  } catch { return null; }
+});
+handle('session:set', (_e, session) => {
+  const text = JSON.stringify(session || null);
+  const buf = safeStorage.isEncryptionAvailable() ? safeStorage.encryptString(text) : Buffer.from(text, 'utf8');
+  fs.writeFileSync(SESSION_FILE(), buf);
+  return true;
+});
+handle('session:clear', () => { try { fs.unlinkSync(SESSION_FILE()); } catch {} return true; });
+
+// ---------- Files ----------
+const SAFE_EXT = /\.(json|csv|png|svg|pdf|txt|xlsx)$/i;
+function cleanName(name) { return String(name || 'file').replace(/[\\/:*?"<>|]+/g, '-').slice(0, 120); }
+
+// payload: { name, data, encoding: 'utf8' | 'base64' }
+handle('file:save', async (_e, payload) => {
+  const name = cleanName(payload.name);
+  if (!SAFE_EXT.test(name)) throw new Error('File type not allowed');
+  const ext = path.extname(name).slice(1);
+  const res = await dialog.showSaveDialog(win, {
+    defaultPath: path.join(app.getPath('documents'), name),
+    filters: [{ name: ext.toUpperCase(), extensions: [ext] }]
+  });
+  if (res.canceled || !res.filePath) return null;
+  fs.writeFileSync(res.filePath, Buffer.from(payload.data, payload.encoding === 'base64' ? 'base64' : 'utf8'));
+  return res.filePath;
+});
+
+// files: [{ name, data, encoding }] — written into a folder the person picks.
+handle('file:saveMany', async (_e, files, folderName) => {
+  const res = await dialog.showOpenDialog(win, { title: 'Choose where to save', properties: ['openDirectory', 'createDirectory'] });
+  if (res.canceled || !res.filePaths[0]) return null;
+  const dir = path.join(res.filePaths[0], cleanName(folderName || 'Daybook stickers'));
+  fs.mkdirSync(dir, { recursive: true });
+  for (const f of files.slice(0, 500)) {
+    const name = cleanName(f.name);
+    if (!SAFE_EXT.test(name)) continue;
+    fs.writeFileSync(path.join(dir, name), Buffer.from(f.data, f.encoding === 'base64' ? 'base64' : 'utf8'));
+  }
+  shell.openPath(dir);
+  return dir;
+});
+
+handle('file:openJson', async () => {
+  const res = await dialog.showOpenDialog(win, { filters: [{ name: 'Daybook backup', extensions: ['json'] }], properties: ['openFile'] });
+  if (res.canceled || !res.filePaths[0]) return null;
+  return JSON.parse(fs.readFileSync(res.filePaths[0], 'utf8'));
+});
+
+// Copies the bundled Excel / Google Sheets workbook to where the person wants it.
+handle('file:saveWorkbook', async (_e, lang) => {
+  const lg = ['en', 'pt', 'cs'].includes(lang) ? lang : 'en';
+  const src = app.isPackaged
+    ? path.join(process.resourcesPath, 'templates', `Daybook-Tables-${lg}.xlsx`)
+    : path.join(__dirname, 'templates', `Daybook-Tables-${lg}.xlsx`);
+  const res = await dialog.showSaveDialog(win, {
+    defaultPath: path.join(app.getPath('documents'), 'Daybook-Tables.xlsx'),
+    filters: [{ name: 'Excel workbook', extensions: ['xlsx'] }]
+  });
+  if (res.canceled || !res.filePath) return null;
+  fs.copyFileSync(src, res.filePath);
+  return res.filePath;
+});
+
+handle('file:openBackups', () => { fs.mkdirSync(BACKUP_DIR(), { recursive: true }); shell.openPath(BACKUP_DIR()); return true; });
+
+// ---------- Printing ----------
+handle('print:page', () => new Promise((resolve) => {
+  win.webContents.print({ printBackground: true, pageSize: 'A4' }, (ok) => resolve(ok));
+}));
+handle('print:pdf', async (_e, name) => {
+  const pdf = await win.webContents.printToPDF({ pageSize: 'A4', printBackground: true, margins: { marginType: 'none' } });
+  const res = await dialog.showSaveDialog(win, {
+    defaultPath: path.join(app.getPath('documents'), cleanName(name || 'Daybook') + '.pdf'),
+    filters: [{ name: 'PDF', extensions: ['pdf'] }]
+  });
+  if (res.canceled || !res.filePath) return null;
+  fs.writeFileSync(res.filePath, pdf);
+  return res.filePath;
+});
+
+handle('shell:open', (_e, url) => { if (/^https:\/\//i.test(String(url))) shell.openExternal(url); return true; });
+handle('app:info', () => ({ version: app.getVersion(), platform: process.platform }));
+
+// ---------- Updates (GitHub Releases: github.com/Raidex81/daybook) ----------
+// Windows: electron-updater downloads the new version in the background and installs it on restart.
+// macOS builds are unsigned, so (like Riftgate) the app only tells the person a new version exists
+// and links to the release page to download the new .dmg.
+const RELEASES = 'https://github.com/Raidex81/daybook/releases/latest';
+let updateState = { state: 'idle', version: null };
+function sendUpdate(patch) {
+  updateState = Object.assign({}, updateState, patch);
+  if (win && !win.isDestroyed()) win.webContents.send('update:status', updateState);
+}
+const newer = (a, b) => { const x = String(a).replace(/^v/, '').split('.').map(Number), y = String(b).replace(/^v/, '').split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); } return false; };
+let autoUpdater = null;
+function getUpdater() {
+  if (autoUpdater || process.platform !== 'win32') return autoUpdater;
+  try {
+    ({ autoUpdater } = require('electron-updater'));
+    autoUpdater.autoDownload = true;
+    autoUpdater.autoInstallOnAppQuit = true;
+    autoUpdater.on('checking-for-update', () => sendUpdate({ state: 'checking' }));
+    autoUpdater.on('update-available', (i) => sendUpdate({ state: 'downloading', version: i.version, percent: 0 }));
+    autoUpdater.on('update-not-available', () => sendUpdate({ state: 'latest' }));
+    autoUpdater.on('download-progress', (p) => sendUpdate({ state: 'downloading', percent: Math.round(p.percent) }));
+    autoUpdater.on('update-downloaded', (i) => sendUpdate({ state: 'ready', version: i.version }));
+    autoUpdater.on('error', (e) => sendUpdate({ state: 'error', message: String(e && e.message || e).slice(0, 200) }));
+  } catch (e) { autoUpdater = null; }
+  return autoUpdater;
+}
+async function checkForUpdates(manual) {
+  if (!app.isPackaged) { if (manual) sendUpdate({ state: 'dev' }); return updateState; }
+  if (process.platform === 'win32') {
+    const u = getUpdater();
+    if (u) { try { await u.checkForUpdates(); } catch (e) { sendUpdate({ state: 'error', message: String(e.message || e).slice(0, 200) }); } }
+    return updateState;
+  }
+  try {
+    sendUpdate({ state: 'checking' });
+    const res = await net.fetch('https://api.github.com/repos/Raidex81/daybook/releases/latest', { headers: { 'User-Agent': 'Daybook', Accept: 'application/vnd.github+json' } });
+    if (!res.ok) throw new Error('GitHub ' + res.status);
+    const rel = await res.json();
+    if (newer(rel.tag_name, app.getVersion())) sendUpdate({ state: 'manual', version: String(rel.tag_name).replace(/^v/, ''), url: RELEASES });
+    else sendUpdate({ state: 'latest' });
+  } catch (e) { sendUpdate({ state: 'error', message: String(e.message || e).slice(0, 200) }); }
+  return updateState;
+}
+handle('update:check', () => checkForUpdates(true));
+handle('update:get', () => updateState);
+handle('update:install', () => { if (autoUpdater && updateState.state === 'ready') setImmediate(() => autoUpdater.quitAndInstall(false, true)); else shell.openExternal(RELEASES); return true; });
