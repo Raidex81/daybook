@@ -31,7 +31,8 @@ jobs:
           fi
       - name: Add the Google Calendar client (from repository secrets)
         shell: bash
-        run: node -e "require('fs').writeFileSync('google.config.json', JSON.stringify({clientId: process.env.GID || '', clientSecret: process.env.GSECRET || ''}))"
+        run: |
+          node -e "require('fs').writeFileSync('google.config.json', JSON.stringify({clientId: process.env.GID || '', clientSecret: process.env.GSECRET || ''}))"
         env:
           GID: ${{ secrets.GOOGLE_CLIENT_ID }}
           GSECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
@@ -52,7 +53,8 @@ jobs:
           node-version: 22
       - name: Add the Google Calendar client (from repository secrets)
         shell: bash
-        run: node -e "require('fs').writeFileSync('google.config.json', JSON.stringify({clientId: process.env.GID || '', clientSecret: process.env.GSECRET || ''}))"
+        run: |
+          node -e "require('fs').writeFileSync('google.config.json', JSON.stringify({clientId: process.env.GID || '', clientSecret: process.env.GSECRET || ''}))"
         env:
           GID: ${{ secrets.GOOGLE_CLIENT_ID }}
           GSECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
