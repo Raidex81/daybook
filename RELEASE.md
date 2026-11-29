@@ -3,7 +3,14 @@
 Daybook lives at **github.com/Raidex81/daybook**. It's a separate repository from Riftgate.
 Releases are built on GitHub (first Windows, then macOS) by `.github/workflows/release.yml`.
 
-## Every release
+## The easy way
+
+Double-click these files in `C:\Daybook\scripts`:
+- `1-start-daybook.cmd` starts the app for testing.
+- `2-link-to-github.cmd` connects the folder to GitHub. You only do this once.
+- `3-publish-new-version.cmd` asks for the new version number, then publishes it.
+
+## Every release (by hand)
 
 1. Test the change locally in `C:\Daybook` with `npm.cmd start`.
 2. Raise the version in `package.json`: `1.0.0` → `1.0.1` for fixes, `1.1.0` for new features.
