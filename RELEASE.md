@@ -1,7 +1,7 @@
 # Releasing a new Daybook version
 
 Daybook lives at **github.com/Raidex81/daybook**. It's a separate repository from Riftgate.
-Releases are built on GitHub (Windows and macOS) by `.github/workflows/release.yml`.
+Releases are built on GitHub (first Windows, then macOS) by `.github/workflows/release.yml`.
 
 ## Every release
 
@@ -21,6 +21,8 @@ Releases are built on GitHub (Windows and macOS) by `.github/workflows/release.y
    - `Daybook-1.0.1-x64.dmg` and `Daybook-1.0.1-arm64.dmg`. These are for Mac (Intel and Apple Silicon).
 
 The tag must match the version in `package.json` (`v` + version).
+
+**Without a tag:** after `git push`, you can also open GitHub › **Actions** › **Release** › **Run workflow**. The release and its tag are then named after the version in `package.json`.
 
 ## What users see
 

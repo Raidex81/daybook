@@ -1,6 +1,8 @@
-# Builds Daybook for Windows and macOS and publishes it to GitHub Releases
-# when a version tag (v1.2.3) is pushed. Installed Windows apps update themselves
-# from these releases; Mac users get an in-app "new version available" link.
+# Builds Daybook for Windows and macOS and publishes it to GitHub Releases.
+# Runs when a version tag (v1.2.3) is pushed, or from Actions › Release › Run workflow
+# (then the release and tag are named after the version in package.json).
+# Installed Windows apps update themselves from these releases; Mac users get an
+# in-app "new version available" link.
 name: Release
 
 on:
@@ -12,20 +14,31 @@ permissions:
   contents: write
 
 jobs:
-  build:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [windows-latest, macos-latest]
-    runs-on: ${{ matrix.os }}
+  windows:
+    runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
       - run: npm install
-      - name: Build and publish
-        run: npx electron-builder --publish always
+      - name: Build and publish (Windows)
+        run: npx electron-builder --win --publish always
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  mac:
+    # Runs after Windows so both upload to the same, already-created release.
+    needs: windows
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install
+      - name: Build and publish (macOS)
+        run: npx electron-builder --mac --publish always
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           CSC_IDENTITY_AUTO_DISCOVERY: false
