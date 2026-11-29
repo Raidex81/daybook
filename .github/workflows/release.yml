@@ -21,6 +21,14 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Create the version tag if it does not exist yet
+        shell: bash
+        run: |
+          V="v$(node -p "require('./package.json').version")"
+          git fetch --tags -q
+          if ! git rev-parse -q --verify "refs/tags/$V" >/dev/null; then
+            git tag "$V" && git push origin "$V"
+          fi
       - run: npm install
       - name: Build and publish (Windows)
         run: npx electron-builder --win --publish always
