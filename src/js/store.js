@@ -116,9 +116,9 @@ window.Store = (() => {
   }
 
   // Backup / restore of the whole diary as a JSON file.
-  const exportAll = () => JSON.stringify({ app: 'Daybook', exported: new Date().toISOString(), settings: state.settings, items: state.items }, null, 1);
+  const exportAll = () => JSON.stringify({ app: 'Yliop', exported: new Date().toISOString(), settings: state.settings, items: state.items }, null, 1);
   function importAll(obj) {
-    if (!obj || obj.app !== 'Daybook' || typeof obj.items !== 'object') throw new Error(t('This is not a Daybook backup file.'));
+    if (!obj || !['Yliop', 'Daybook'].includes(obj.app) || typeof obj.items !== 'object') throw new Error(t('This is not a Yliop backup file.'));
     for (const [id, it] of Object.entries(obj.items)) {
       if (!it || typeof it !== 'object' || !it.kind) continue;
       if (!state.items[id] || (it.local_ts || 0) > (state.items[id].local_ts || 0)) state.items[id] = Object.assign(it, { dirty: true, owner: it.owner || me() || null });

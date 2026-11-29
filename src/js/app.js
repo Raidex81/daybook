@@ -1,4 +1,4 @@
-// Daybook app shell: navigation, routing, theme, search, shortcuts and boot.
+// Yliop app shell: navigation, routing, theme, search, shortcuts and boot.
 'use strict';
 (() => {
   const { $, esc } = U;
@@ -35,7 +35,7 @@
     tg.dataset.tip = rail ? t('Show names') : t('Hide names');
     tg.setAttribute('aria-label', tg.dataset.tip);
     $('#sync-pill').dataset.tip = $('#sync-text').textContent;
-    $('#brand-sub').textContent = Store.settings().name ? t("{name}'s diary", { name: Store.settings().name }) : t('your diary');
+    $('#brand-sub').textContent = t('Your life in one place');
     $('#search').placeholder = t('Search your diary');
     $('#menu-btn').setAttribute('aria-label', t('Menu'));
   }
@@ -59,7 +59,7 @@
     const view = $('#view');
     if (!Store.settings().setupDone) {
       $('#side').style.visibility = 'hidden'; $('.search').style.visibility = 'hidden';
-      $('#page-title').textContent = 'Daybook'; $('#page-sub').textContent = '';
+      $('#page-title').textContent = 'Yliop'; $('#page-sub').textContent = '';
       renderSetup(view);
       return;
     }
@@ -194,7 +194,7 @@
     const show = upd.state === 'ready' || upd.state === 'manual';
     bar.hidden = !show || !Store.settings().setupDone;
     if (!show) return;
-    bar.innerHTML = `${U.icon('sync')}<span>${esc(upd.state === 'ready' ? t('Daybook {v} is ready to install.', { v: upd.version }) : t('Daybook {v} is available.', { v: upd.version }))}</span><span class="sp"></span>
+    bar.innerHTML = `${U.icon('sync')}<span>${esc(upd.state === 'ready' ? t('Yliop {v} is ready to install.', { v: upd.version }) : t('Yliop {v} is available.', { v: upd.version }))}</span><span class="sp"></span>
       <button class="btn pri" data-upd>${esc(upd.state === 'ready' ? t('Restart and update') : t('Download'))}</button><button class="icon-btn" data-upd-x aria-label="${esc(t('Close'))}">×</button>`;
     bar.querySelector('[data-upd]').onclick = () => window.daybook.installUpdate();
     bar.querySelector('[data-upd-x]').onclick = () => { bar.dataset.closed = upd.version; bar.hidden = true; };

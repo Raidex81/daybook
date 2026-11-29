@@ -1,8 +1,8 @@
-# Daybook
+# Yliop — your life in one place (first published as Daybook)
 
 An interactive digital diary for your daily routine, in English, Portuguese and Czech. It keeps plans, routines, expenses, menus, lists and notes in one place, and you can share any of them with the people you choose.
 
-Daybook runs on Windows and macOS (Electron). All data is saved on the computer first, so it works offline. If you set up a free Supabase project, people can create accounts and share items with each other.
+Yliop runs on Windows and macOS (Electron). All data is saved on the computer first, so it works offline. If you set up a free Supabase project, people can create accounts and share items with each other.
 
 ## What's inside
 
@@ -22,14 +22,14 @@ Daybook runs on Windows and macOS (Electron). All data is saved on the computer 
 | Tables | An Excel / Google Sheets workbook (expenses and habits, with formulas and charts), plus CSV export |
 | People & sharing | Accounts, your people, and what is shared by you or with you |
 | Settings | Name, language, currency and categories (you write them once). Choose your sections, keyboard or pen, colour and theme. Backups |
-| Welcome guide | How to open Daybook, how to save a copy, and the two ways to use it |
+| Welcome guide | How to open Yliop, how to save a copy, and the two ways to use it |
 
 ## Run it on your computer
 
 1. Install **Node.js 20 or newer** from nodejs.org.
 2. In PowerShell:
    ```powershell
-   cd C:\Daybook
+   cd C:\Yliop
    npm.cmd install
    npm.cmd start
    ```
@@ -41,11 +41,11 @@ Daybook runs on Windows and macOS (Electron). All data is saved on the computer 
 3. Go to **Project Settings › API**. Copy the **Project URL** and the **anon public** key into `src/js/config.js`.
 4. Go to **Authentication › Sign In / Providers › Email**:
    - Leave **Confirm email** on if you want friends to confirm their address. Supabase's built-in mailer only sends a few emails per hour. If that's a problem, turn confirmation off or connect your own SMTP.
-   - Under **URL Configuration**, set the Site URL to anything you own (for example the Daybook GitHub page). The confirmation link only needs to open, and then people sign in inside the app.
+   - Under **URL Configuration**, set the Site URL to anything you own (for example the Yliop GitHub page). The confirmation link only needs to open, and then people sign in inside the app.
 5. Run `npm.cmd start`, go to **People & sharing** and create your account.
 
 How sharing works:
-- Every person creates an account in their own Daybook.
+- Every person creates an account in their own Yliop.
 - You add a friend by the **exact email** they signed up with. Nobody can browse or search other users.
 - Press the share button on any plan, list, wallet, menu, routine, habit, recipe or note page. Tick who sees it and choose **Can view** or **Can edit**.
 - Row Level Security on the server enforces all of this. People with edit rights can change an item, but they can't delete it, take it over, or share it on.
@@ -54,12 +54,12 @@ The anon key is meant to be public. It is safe to build into the installer becau
 
 ## Google Calendar (two-way sync)
 
-Settings › Google Calendar › **Connect**. Daybook plans go to the chosen Google calendar, and Google events come into Daybook (from 2 months back to a year ahead). Changes are copied both ways every few minutes.
+Settings › Google Calendar › **Connect**. Yliop plans go to the chosen Google calendar, and Google events come into Yliop (from 2 months back to a year ahead). Changes are copied both ways every few minutes.
 
 One-time setup by the app owner, in Google Cloud Console (console.cloud.google.com):
-1. Create a project named **Daybook**.
+1. Create a project named **Yliop**.
 2. **APIs & Services › Library**: enable **Google Calendar API**.
-3. **Google Auth Platform › Branding**: app name Daybook, your support email. **Audience**: External. While the app is in *Testing*, add every person who will connect under **Test users** (up to 100).
+3. **Google Auth Platform › Branding**: app name Yliop, your support email. **Audience**: External. While the app is in *Testing*, add every person who will connect under **Test users** (up to 100).
 4. **Data Access › Add scopes**: `.../auth/calendar.events` and `.../auth/calendar.calendarlist.readonly`.
 5. **Clients › Create client › Desktop app**. Copy the client ID and secret.
 6. Running from source: copy `google.config.example.json` to `google.config.json` and paste them in. Releases: add them on GitHub under **Settings › Secrets and variables › Actions** as `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`. The release build puts them in the app. They are kept out of the repository on purpose.
@@ -68,8 +68,8 @@ Note: while the Google app is in *Testing*, Google asks people to connect again 
 
 ## Download, install and updates
 
-- **Download:** github.com/Raidex81/daybook/releases/latest. Windows: `Daybook-Setup-x.y.z.exe`. Mac: the `.dmg` for your Mac (`arm64` = Apple Silicon, `x64` = Intel).
-- The builds are unsigned. On **Windows**, SmartScreen shows a warning the first time: click "More info › Run anyway". On **macOS**, right-click Daybook › Open the first time.
+- **Download:** github.com/Raidex81/daybook/releases/latest. Windows: `Yliop-Setup-x.y.z.exe`. Mac: the `.dmg` for your Mac (`arm64` = Apple Silicon, `x64` = Intel).
+- The builds are unsigned. On **Windows**, SmartScreen shows a warning the first time: click "More info › Run anyway". On **macOS**, right-click Yliop › Open the first time.
 - **Updates:** Windows updates itself (Restart and update). On Mac, the app tells you when a new version is out and links to the download.
 - To publish a new version, see **RELEASE.md**.
 
@@ -77,7 +77,7 @@ To build an installer locally without publishing it: `npm.cmd run dist:win`.
 
 ## Data and backups
 
-- Your diary is saved in `%APPDATA%\Daybook\daybook-data.json` (Windows) or `~/Library/Application Support/Daybook/` (Mac).
+- Your diary is saved in `%APPDATA%\Yliop\daybook-data.json` (Windows) or `~/Library/Application Support/Yliop/` (Mac).
 - The last 14 days are backed up automatically in the `backups` folder next to it.
 - **Settings › Save a copy** writes the whole diary to one file. **Open a copy** merges it back in.
 - The sign-in token is encrypted with the system keychain (Electron `safeStorage`).

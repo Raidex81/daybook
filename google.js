@@ -1,6 +1,6 @@
-// Google Calendar connection for Daybook (runs in the main process).
+// Google Calendar connection for Yliop (runs in the main process).
 // OAuth 2.0 for installed apps: the person signs in in their own browser, Google redirects to a
-// one-time local address (127.0.0.1), and Daybook keeps only the refresh token, encrypted with the
+// one-time local address (127.0.0.1), and Yliop keeps only the refresh token, encrypted with the
 // system keychain. Calendar calls go straight from this process to Google's API.
 'use strict';
 const { shell, safeStorage, net, app } = require('electron');
@@ -55,7 +55,7 @@ function status() {
 // Opens Google sign-in in the default browser and waits (up to 5 minutes) for the redirect.
 function connect(pageText) {
   const cfg = readConfig();
-  if (!cfg) return Promise.reject(new Error('Google Calendar is not set up in this copy of Daybook (google.config.json).'));
+  if (!cfg) return Promise.reject(new Error('Google Calendar is not set up in this copy of Yliop (google.config.json).'));
   const verifier = b64url(crypto.randomBytes(48));
   const challenge = b64url(crypto.createHash('sha256').update(verifier).digest());
   const state = b64url(crypto.randomBytes(16));
@@ -65,7 +65,7 @@ function connect(pageText) {
       if (u.pathname !== '/callback') { res.writeHead(404); res.end(); return; }
       const ok = u.searchParams.get('state') === state && u.searchParams.get('code');
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-      res.end(`<!doctype html><meta charset="utf-8"><title>Daybook</title><body style="font:18px system-ui;display:grid;place-items:center;height:90vh;background:#f3f5f9;color:#151a24"><div style="text-align:center"><div style="font-size:48px">${ok ? '✓' : '✕'}</div><p>${ok ? pageText.ok : pageText.fail}</p></div></body>`);
+      res.end(`<!doctype html><meta charset="utf-8"><title>Yliop</title><body style="font:18px system-ui;display:grid;place-items:center;height:90vh;background:#f3f5f9;color:#151a24"><div style="text-align:center"><div style="font-size:48px">${ok ? '✓' : '✕'}</div><p>${ok ? pageText.ok : pageText.fail}</p></div></body>`);
       clearTimeout(timer); server.close();
       if (!ok) { reject(new Error(u.searchParams.get('error') || 'Sign-in was cancelled.')); return; }
       try {

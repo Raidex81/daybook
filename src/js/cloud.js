@@ -167,7 +167,7 @@ window.Cloud = (() => {
   const getPeople = () => people;
   async function addPerson(email) {
     const found = await req('/rest/v1/rpc/find_person', { method: 'POST', body: { p_email: email } });
-    if (!found || !found.length) throw new Error(t('No Daybook account uses that email yet. Ask them to install Daybook and create an account first.'));
+    if (!found || !found.length) throw new Error(t('No Yliop account uses that email yet. Ask them to install Yliop and create an account first.'));
     await req('/rest/v1/contacts?on_conflict=owner,contact_id', { method: 'POST', headers: { Prefer: 'resolution=ignore-duplicates' }, body: { contact_id: found[0].id } });
     await loadPeople();
     return found[0];

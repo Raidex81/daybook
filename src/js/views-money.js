@@ -142,7 +142,7 @@ function promptText(title, placeholder, value, done, type = 'text') {
 }
 window.promptText = promptText;
 
-// CSV that opens directly in Excel and Google Sheets (also pastes into the Daybook workbook).
+// CSV that opens directly in Excel and Google Sheets (also pastes into the Yliop workbook).
 async function exportExpenses(w) {
   const rows = [[t('Date'), t('Type'), t('Category'), t('Note'), t('Amount'), t('By')]];
   (w.data.entries || []).slice().sort((a, b) => a.date.localeCompare(b.date)).forEach(e => rows.push([e.date, e.type === 'in' ? t('Income') : t('Expense'), e.category, e.note || '', (e.type === 'in' ? 1 : -1) * e.amount, e.by || '']));

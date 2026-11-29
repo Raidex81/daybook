@@ -1,4 +1,4 @@
-// Daybook — Electron main process.
+// Yliop (first published as Daybook) — Electron main process.
 // Keeps the diary data in a local JSON file, guards IPC, and handles
 // printing, PDF export and saving files. All network traffic (Supabase sync)
 // happens in the sandboxed renderer under a strict CSP.
@@ -14,6 +14,10 @@ const SESSION_FILE = () => path.join(app.getPath('userData'), 'session.bin');
 const BACKUP_DIR = () => path.join(app.getPath('userData'), 'backups');
 const INDEX = path.join(__dirname, 'src', 'index.html');
 
+// The app was first published as "Daybook". Keep using that data folder so nobody loses their diary
+// after the rename to Yliop.
+app.setPath('userData', path.join(app.getPath('appData'), 'Daybook'));
+
 let win = null;
 
 function createWindow() {
@@ -22,7 +26,7 @@ function createWindow() {
     height: 860,
     minWidth: 380,
     minHeight: 560,
-    title: 'Daybook',
+    title: 'Yliop',
     backgroundColor: '#fbf7f0',
     icon: path.join(__dirname, 'build', 'icon.png'),
     autoHideMenuBar: true,
@@ -160,7 +164,7 @@ handle('file:save', async (_e, payload) => {
 handle('file:saveMany', async (_e, files, folderName) => {
   const res = await dialog.showOpenDialog(win, { title: 'Choose where to save', properties: ['openDirectory', 'createDirectory'] });
   if (res.canceled || !res.filePaths[0]) return null;
-  const dir = path.join(res.filePaths[0], cleanName(folderName || 'Daybook stickers'));
+  const dir = path.join(res.filePaths[0], cleanName(folderName || 'Yliop stickers'));
   fs.mkdirSync(dir, { recursive: true });
   for (const f of files.slice(0, 500)) {
     const name = cleanName(f.name);
@@ -172,7 +176,7 @@ handle('file:saveMany', async (_e, files, folderName) => {
 });
 
 handle('file:openJson', async () => {
-  const res = await dialog.showOpenDialog(win, { filters: [{ name: 'Daybook backup', extensions: ['json'] }], properties: ['openFile'] });
+  const res = await dialog.showOpenDialog(win, { filters: [{ name: 'Yliop backup', extensions: ['json'] }], properties: ['openFile'] });
   if (res.canceled || !res.filePaths[0]) return null;
   return JSON.parse(fs.readFileSync(res.filePaths[0], 'utf8'));
 });
@@ -184,7 +188,7 @@ handle('file:saveWorkbook', async (_e, lang) => {
     ? path.join(process.resourcesPath, 'templates', `Daybook-Tables-${lg}.xlsx`)
     : path.join(__dirname, 'templates', `Daybook-Tables-${lg}.xlsx`);
   const res = await dialog.showSaveDialog(win, {
-    defaultPath: path.join(app.getPath('documents'), 'Daybook-Tables.xlsx'),
+    defaultPath: path.join(app.getPath('documents'), 'Yliop-Tables.xlsx'),
     filters: [{ name: 'Excel workbook', extensions: ['xlsx'] }]
   });
   if (res.canceled || !res.filePath) return null;
@@ -201,7 +205,7 @@ handle('print:page', () => new Promise((resolve) => {
 handle('print:pdf', async (_e, name) => {
   const pdf = await win.webContents.printToPDF({ pageSize: 'A4', printBackground: true, margins: { marginType: 'none' } });
   const res = await dialog.showSaveDialog(win, {
-    defaultPath: path.join(app.getPath('documents'), cleanName(name || 'Daybook') + '.pdf'),
+    defaultPath: path.join(app.getPath('documents'), cleanName(name || 'Yliop') + '.pdf'),
     filters: [{ name: 'PDF', extensions: ['pdf'] }]
   });
   if (res.canceled || !res.filePath) return null;
@@ -255,7 +259,7 @@ async function checkForUpdates(manual) {
   }
   try {
     sendUpdate({ state: 'checking' });
-    const res = await net.fetch('https://api.github.com/repos/Raidex81/daybook/releases/latest', { headers: { 'User-Agent': 'Daybook', Accept: 'application/vnd.github+json' } });
+    const res = await net.fetch('https://api.github.com/repos/Raidex81/daybook/releases/latest', { headers: { 'User-Agent': 'Yliop', Accept: 'application/vnd.github+json' } });
     if (!res.ok) throw new Error('GitHub ' + res.status);
     const rel = await res.json();
     if (newer(rel.tag_name, app.getVersion())) sendUpdate({ state: 'manual', version: String(rel.tag_name).replace(/^v/, ''), url: RELEASES });
@@ -270,7 +274,7 @@ handle('update:install', () => { if (autoUpdater && updateState.state === 'ready
 // ---------- Google Calendar ----------
 const google = require('./google');
 handle('gcal:status', () => google.status());
-handle('gcal:connect', (_e, pageText) => google.connect(pageText || { ok: 'Daybook is connected to Google Calendar. You can close this tab.', fail: 'Google sign-in did not finish. Go back to Daybook and try again.' }));
+handle('gcal:connect', (_e, pageText) => google.connect(pageText || { ok: 'Yliop is connected to Google Calendar. You can close this tab.', fail: 'Google sign-in did not finish. Go back to Yliop and try again.' }));
 handle('gcal:disconnect', () => google.disconnect());
 handle('gcal:calendars', () => google.calendars());
 handle('gcal:list', (_e, calId, timeMin, timeMax) => google.listEvents(calId, timeMin, timeMax));

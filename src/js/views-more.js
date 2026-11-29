@@ -158,7 +158,7 @@ V.stickers = {
       U.toast(t('Preparing {n} stickers…', { n: pack.length }));
       const files = [];
       for (const s of pack) files.push({ name: `${t(s.group)}-${s.id}.png`, data: await Stickers.toPng(s.svg), encoding: 'base64' });
-      const dir = await window.daybook.saveMany(files, t('Daybook stickers'));
+      const dir = await window.daybook.saveMany(files, t('Yliop stickers'));
       if (dir) U.toast(t('Saved to {p}', { p: dir }));
     };
     el.querySelectorAll('[data-put]').forEach(b => b.onclick = () => {
@@ -253,10 +253,10 @@ V.tables = {
   render(el) {
     const { esc, icon } = U;
     el.innerHTML = `<div class="cols"><div class="stack">
-      <div class="card tape" style="--c:var(--leaf)"><h2>${esc(t('The Daybook workbook'))}</h2>
+      <div class="card tape" style="--c:var(--leaf)"><h2>${esc(t('The Yliop workbook'))}</h2>
         <p>${esc(t('One file with an Expenses sheet, a Habits sheet and a Summary with charts. Type in the coloured cells; totals, balances and charts update on their own.'))}</p>
         <button class="btn pri" data-wb>${icon('down')}${esc(t('Save the workbook'))}</button></div>
-      <div class="card"><h2>${esc(t('Bring your Daybook data in'))}</h2>
+      <div class="card"><h2>${esc(t('Bring your Yliop data in'))}</h2>
         <ol class="guide-steps">
           <li><div><b>${esc(t('Export'))}</b><p>${esc(t('Use the buttons on the right to save your expenses or habits as a CSV file.'))}</p></div></li>
           <li><div><b>${esc(t('Excel'))}</b><p>${esc(t('Open the CSV, select the rows, copy, and paste them into the first empty row of the matching sheet in the workbook.'))}</p></div></li>
@@ -283,20 +283,20 @@ V.people = {
   render(el) {
     const { esc, icon } = U;
     if (!Cloud.configured) {
-      el.innerHTML = `<div class="card" style="max-width:640px"><h2>${esc(t('Sharing is not switched on in this copy'))}</h2><p>${esc(t('Daybook works fully on this computer. To share with friends, whoever built this copy of the app adds the Supabase details in src/js/config.js (see README.md).'))}</p></div>`;
+      el.innerHTML = `<div class="card" style="max-width:640px"><h2>${esc(t('Sharing is not switched on in this copy'))}</h2><p>${esc(t('Yliop works fully on this computer. To share with friends, whoever built this copy of the app adds the Supabase details in src/js/config.js (see README.md).'))}</p></div>`;
       return;
     }
     const u = Cloud.user();
     if (!u) {
       el.innerHTML = `<div class="cols"><form class="card stack" id="auth"><h2>${esc(t('Sign in or create an account'))}</h2>
-        <p class="muted">${esc(t('Your diary stays on this computer either way. An account lets you share chosen things with chosen people and use Daybook on more than one computer.'))}</p>
+        <p class="muted">${esc(t('Your diary stays on this computer either way. An account lets you share chosen things with chosen people and use Yliop on more than one computer.'))}</p>
         <label class="f">${esc(t('Your name (shown to people you share with)'))}<input class="i" name="name" maxlength="80" value="${esc(Store.settings().name)}"></label>
         <label class="f">${esc(t('Email'))}<input class="i" name="email" type="email" required autocomplete="email"></label>
         <label class="f">${esc(t('Password (8+ characters)'))}<input class="i" name="pw" type="password" minlength="8" required autocomplete="current-password"></label>
         <div class="row"><button class="btn pri" data-act="in">${esc(t('Sign in'))}</button><button class="btn" data-act="up">${esc(t('Create account'))}</button><span class="sp"></span><button type="button" class="btn ghost" data-forgot>${esc(t('Forgot password?'))}</button></div>
         <p class="small" id="auth-msg" role="status"></p></form>
         <div class="card"><h2>${esc(t('How sharing works'))}</h2><ol class="guide-steps">
-          <li><div><b>${esc(t('Both of you create an account'))}</b><p>${esc(t('Each friend installs Daybook and signs up with their email.'))}</p></div></li>
+          <li><div><b>${esc(t('Both of you create an account'))}</b><p>${esc(t('Each friend installs Yliop and signs up with their email.'))}</p></div></li>
           <li><div><b>${esc(t('Add them to your people'))}</b><p>${esc(t('Type the email they used. Nobody can find you unless they know your exact email.'))}</p></div></li>
           <li><div><b>${esc(t('Share item by item'))}</b><p>${esc(t('Press the share button on any plan, list, wallet, menu, routine, habit, recipe or note page, tick who sees it and whether they can edit.'))}</p></div></li></ol></div></div>`;
       const f = el.querySelector('#auth'), msg = el.querySelector('#auth-msg');
@@ -405,7 +405,7 @@ V.settings = {
         <label class="f">${esc(t('How you write'))}</label><div class="seg" style="margin:6px 0 14px"><button class="${s.mode === 'keyboard' ? 'on' : ''}" data-mode="keyboard">${icon('type')} ${esc(t('Keyboard'))}</button><button class="${s.mode === 'pen' ? 'on' : ''}" data-mode="pen">${icon('pen')} ${esc(t('Pen / touch'))}</button></div>
         <label class="f">${esc(t('Colour'))}</label><div class="row" style="margin:6px 0 14px">${D.COLORS.map(c => `<button class="swatch ${s.accent === c ? 'on' : ''}" style="background:${c}" data-acc="${c}" aria-label="${c}"></button>`).join('')}</div>
         <label class="f">${esc(t('Theme'))}</label><div class="seg" style="margin-top:6px">${[['light', t('Light')], ['dark', t('Dark')], ['system', t('Same as computer')]].map(([k, l]) => `<button class="${s.theme === k ? 'on' : ''}" data-theme="${k}">${esc(l)}</button>`).join('')}</div></div>
-      <div class="card"><h2>${esc(t('Save a copy'))}</h2><p class="small muted">${esc(t('Daybook saves as you type and keeps a daily backup of the last 14 days. You can also save your whole diary to a file and open it on another computer.'))}</p>
+      <div class="card"><h2>${esc(t('Save a copy'))}</h2><p class="small muted">${esc(t('Yliop saves as you type and keeps a daily backup of the last 14 days. You can also save your whole diary to a file and open it on another computer.'))}</p>
         <div class="row"><button class="btn" data-export>${icon('down')}${esc(t('Save a copy'))}</button><button class="btn" data-import>${esc(t('Open a copy'))}</button><button class="btn ghost" data-backups>${esc(t('Automatic backups'))}</button></div></div>
       <div class="card" id="gcal-card"><h2>${icon('calendar')} Google Calendar</h2>${gcalCard()}</div>
       <div class="card"><h2>${esc(t('Updates'))}</h2><p class="small muted" id="upd-text">${esc(updText())}</p>
@@ -423,25 +423,25 @@ V.settings = {
     el.querySelectorAll('[data-acc]').forEach(b => b.onclick = () => save({ accent: b.dataset.acc }));
     el.querySelectorAll('[data-size]').forEach(b => b.onclick = () => save({ size: b.dataset.size }));
     el.querySelectorAll('[data-theme]').forEach(b => b.onclick = () => save({ theme: b.dataset.theme }));
-    el.querySelector('[data-export]').onclick = async () => { const p = await window.daybook.saveFile({ name: `Daybook ${U.iso()}.json`, data: Store.exportAll() }); if (p) U.toast(t('Saved')); };
+    el.querySelector('[data-export]').onclick = async () => { const p = await window.daybook.saveFile({ name: `Yliop ${U.iso()}.json`, data: Store.exportAll() }); if (p) U.toast(t('Saved')); };
     el.querySelector('[data-import]').onclick = async () => { try { const o = await window.daybook.openJson(); if (o) { Store.importAll(o); U.toast(t('Copy opened and merged into your diary')); } } catch (err) { U.toast(err.message); } };
     el.querySelector('[data-backups]').onclick = () => window.daybook.openBackups();
     el.querySelector('[data-setup]').onclick = () => { save({ setupDone: false }); };
     bindGcal(el);
     el.querySelector('[data-upd-check]').onclick = () => { const p = el.querySelector('#upd-text'); p.textContent = t('Checking…'); Updates.check().then(() => { const q = el.querySelector('#upd-text'); if (q) q.textContent = updText(); }); };
     const ug = el.querySelector('[data-upd-go]'); if (ug) ug.onclick = () => window.daybook.installUpdate();
-    window.daybook.info().then(i => { const v = el.querySelector('#ver'); if (v) v.textContent = 'Daybook ' + i.version; }).catch(() => {});
+    window.daybook.info().then(i => { const v = el.querySelector('#ver'); if (v) v.textContent = 'Yliop ' + i.version; }).catch(() => {});
   }
 };
 
 function gcalCard() {
   const { esc } = U; const g = GCal.status(), o = GCal.opts();
-  if (!g.configured) return `<p class="muted">${esc(t('Google Calendar is not set up in this copy of Daybook yet.'))}</p>`;
-  if (!g.connected) return `<p class="muted">${esc(t('Your Daybook plans appear in Google Calendar, and your Google events appear in Daybook. Changes on either side are copied to the other.'))}</p><button class="btn pri" data-gc-connect>${esc(t('Connect Google Calendar'))}</button><p class="small" id="gc-msg" role="status">${esc(GCal.lastError())}</p>`;
+  if (!g.configured) return `<p class="muted">${esc(t('Google Calendar is not set up in this copy of Yliop yet.'))}</p>`;
+  if (!g.connected) return `<p class="muted">${esc(t('Your Yliop plans appear in Google Calendar, and your Google events appear in Yliop. Changes on either side are copied to the other.'))}</p><button class="btn pri" data-gc-connect>${esc(t('Connect Google Calendar'))}</button><p class="small" id="gc-msg" role="status">${esc(GCal.lastError())}</p>`;
   return `<p><b>${esc(t('Connected'))}</b>${g.email ? ' · ' + esc(g.email) : ''}</p>
     <label class="f">${esc(t('Calendar'))}<select class="i" id="gc-cal"><option value="${esc(o.calendar)}">${esc(o.calendar === 'primary' ? t('Main calendar') : o.calendar)}</option></select></label>
-    <label class="choice" style="margin-top:10px"><input type="checkbox" id="gc-push" ${o.push ? 'checked' : ''}>${esc(t('Send my Daybook plans to Google Calendar'))}</label>
-    <label class="choice" style="margin-top:8px"><input type="checkbox" id="gc-pull" ${o.pull ? 'checked' : ''}>${esc(t('Bring Google Calendar events into Daybook'))}</label>
+    <label class="choice" style="margin-top:10px"><input type="checkbox" id="gc-push" ${o.push ? 'checked' : ''}>${esc(t('Send my Yliop plans to Google Calendar'))}</label>
+    <label class="choice" style="margin-top:8px"><input type="checkbox" id="gc-pull" ${o.pull ? 'checked' : ''}>${esc(t('Bring Google Calendar events into Yliop'))}</label>
     <p class="small muted" id="gc-msg" role="status">${esc(GCal.lastError() ? t('Sync problem: {e}', { e: GCal.lastError() }) : GCal.busy() ? t('Syncing…') : GCal.lastSync() ? t('Last synced at {t}', { t: GCal.lastSync() }) : '')}</p>
     <div class="row"><button class="btn" data-gc-sync>${U.icon('sync')}${esc(t('Sync now'))}</button><button class="btn ghost danger" data-gc-off>${esc(t('Disconnect'))}</button></div>`;
 }
@@ -452,7 +452,7 @@ function bindGcal(el) {
   if (c) c.onclick = async () => { msg().textContent = t('Finish signing in in your web browser…'); try { await GCal.connect(); App.render(); } catch (e) { msg().textContent = e.message; } };
   const s = card.querySelector('[data-gc-sync]'); if (s) s.onclick = () => { msg().textContent = t('Syncing…'); GCal.syncNow().then(() => App.render()); };
   const off = card.querySelector('[data-gc-off]');
-  if (off) off.onclick = async () => { if (await U.ask(t('Disconnect Google Calendar?'), t('Your plans stay in Daybook and your events stay in Google. They just stop being copied.'), t('Disconnect'))) { await GCal.disconnect(); App.render(); } };
+  if (off) off.onclick = async () => { if (await U.ask(t('Disconnect Google Calendar?'), t('Your plans stay in Yliop and your events stay in Google. They just stop being copied.'), t('Disconnect'))) { await GCal.disconnect(); App.render(); } };
   const set = (patch) => Store.setSettings({ gcal: Object.assign({}, GCal.opts(), patch) });
   const p1 = card.querySelector('#gc-push'); if (p1) p1.onchange = () => set({ push: p1.checked });
   const p2 = card.querySelector('#gc-pull'); if (p2) p2.onchange = () => set({ pull: p2.checked });
@@ -469,7 +469,7 @@ function bindGcal(el) {
 
 function updText() {
   const u = Updates.get();
-  return ({ checking: t('Checking…'), latest: t('You have the latest version.'), downloading: t('Downloading version {v}… {p}%', { v: u.version || '', p: u.percent || 0 }), ready: t('Daybook {v} is ready to install.', { v: u.version }), manual: t('Daybook {v} is available.', { v: u.version }), error: t('Could not check for updates: {e}', { e: u.message || '' }), pending: t('A new version is being prepared. Try again in a few minutes.'), offline: t('No internet connection. Daybook will check again later.'), dev: t('Updates work in the installed app, not in development mode.') }[u.state]) || t('Daybook checks for updates when it starts.');
+  return ({ checking: t('Checking…'), latest: t('You have the latest version.'), downloading: t('Downloading version {v}… {p}%', { v: u.version || '', p: u.percent || 0 }), ready: t('Yliop {v} is ready to install.', { v: u.version }), manual: t('Yliop {v} is available.', { v: u.version }), error: t('Could not check for updates: {e}', { e: u.message || '' }), pending: t('A new version is being prepared. Try again in a few minutes.'), offline: t('No internet connection. Yliop will check again later.'), dev: t('Updates work in the installed app, not in development mode.') }[u.state]) || t('Yliop checks for updates when it starts.');
 }
 
 // ---------- WELCOME GUIDE ----------
@@ -481,13 +481,13 @@ V.guide = {
     const mac = navigator.platform.toLowerCase().includes('mac');
     const k = mac ? '⌘' : 'Ctrl';
     el.innerHTML = `<div class="cols"><div class="stack">
-      <div class="card tape" style="--c:var(--sun)"><h2>${esc(t('Opening Daybook'))}</h2><ol class="guide-steps">
-        <li><div><b>${esc(t('Install once'))}</b><p>${esc(mac ? t('Open the .dmg file and drag Daybook into Applications. The first time, right-click it and choose Open.') : t('Run the Daybook Setup file. It adds Daybook to the Start menu and the desktop.'))}</p></div></li>
-        <li><div><b>${esc(t('Open it every day'))}</b><p>${esc(mac ? t('Find Daybook in Launchpad or Applications. Keep it in the Dock.') : t('Click Daybook on the desktop or in the Start menu. Right-click it in the taskbar and pin it.'))}</p></div></li>
+      <div class="card tape" style="--c:var(--sun)"><h2>${esc(t('Opening Yliop'))}</h2><ol class="guide-steps">
+        <li><div><b>${esc(t('Install once'))}</b><p>${esc(mac ? t('Open the .dmg file and drag Yliop into Applications. The first time, right-click it and choose Open.') : t('Run the Yliop Setup file. It adds Yliop to the Start menu and the desktop.'))}</p></div></li>
+        <li><div><b>${esc(t('Open it every day'))}</b><p>${esc(mac ? t('Find Yliop in Launchpad or Applications. Keep it in the Dock.') : t('Click Yliop on the desktop or in the Start menu. Right-click it in the taskbar and pin it.'))}</p></div></li>
         <li><div><b>${esc(t('It starts on Today'))}</b><p>${esc(t('Your plans, habits, routine and menu for the day, all on one page. The tabs on the left take you everywhere else in one click.'))}</p></div></li></ol></div>
       <div class="card"><h2>${esc(t('Saving a copy'))}</h2><ol class="guide-steps">
         <li><div><b>${esc(t('Saving is automatic'))}</b><p>${esc(t('Everything is saved on your computer as you type. There is no Save button to forget.'))}</p></div></li>
-        <li><div><b>${esc(t('Daily backups'))}</b><p>${esc(t('Daybook keeps a copy of each of the last 14 days. Settings › Automatic backups opens the folder.'))}</p></div></li>
+        <li><div><b>${esc(t('Daily backups'))}</b><p>${esc(t('Yliop keeps a copy of each of the last 14 days. Settings › Automatic backups opens the folder.'))}</p></div></li>
         <li><div><b>${esc(t('Your own copy'))}</b><p>${esc(t('Settings › Save a copy writes your whole diary to one file. Open it on another computer with Settings › Open a copy.'))}</p></div></li>
         <li><div><b>${esc(t('In the cloud'))}</b><p>${esc(t('Sign in under People & sharing and your diary also syncs between your computers.'))}</p></div></li></ol></div></div>
       <div class="stack">
@@ -513,7 +513,7 @@ window.renderSetup = function renderSetup(el) {
   const { esc, icon } = U;
   const s = Store.settings();
   const steps = [
-    () => `<h2>${esc(t('Welcome to Daybook'))}</h2><p class="muted">${esc(t('Plans, routines, expenses, menus and lists — all in one place. Four quick questions and you are ready.'))}</p>
+    () => `<h2>${esc(t('Welcome to Yliop'))}</h2><p class="muted">${esc(t('Plans, routines, expenses, menus and lists — all in one place. Four quick questions and you are ready.'))}</p>
       <label class="f">${esc(t('Language'))}<select class="i" id="w-lang">${I18N.LANGS.map(l => `<option value="${l.id}" ${s.lang === l.id ? 'selected' : ''}>${esc(l.label)}</option>`).join('')}</select></label>
       <label class="f">${esc(t('What should we call you?'))}<input class="i" id="w-name" maxlength="60" value="${esc(s.name)}" placeholder="${esc(t('Your name'))}"></label>`,
     () => `<h2>${esc(t('Money'))}</h2><p class="muted">${esc(t('Your currency and categories appear in every expense, total and chart.'))}</p>

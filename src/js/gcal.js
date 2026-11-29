@@ -1,4 +1,4 @@
-// Two-way sync between Daybook plans and one Google Calendar.
+// Two-way sync between Yliop plans and one Google Calendar.
 // Each linked plan keeps data.gcal = { id, cal, updated, h } where h is a fingerprint of the
 // fields we sync, so we can tell which side changed since the last sync.
 'use strict';
@@ -37,13 +37,13 @@ window.GCal = (() => {
 
   async function connect() {
     lastError = '';
-    st = await api.connect({ ok: t('Daybook is connected to Google Calendar. You can close this tab.'), fail: t('Google sign-in did not finish. Go back to Daybook and try again.') });
+    st = await api.connect({ ok: t('Yliop is connected to Google Calendar. You can close this tab.'), fail: t('Google sign-in did not finish. Go back to Yliop and try again.') });
     emit();
     await syncNow();
   }
   async function disconnect() {
     st = await api.disconnect();
-    // Plans stay in Daybook; they just stop being linked.
+    // Plans stay in Yliop; they just stop being linked.
     for (const p of Object.values(Store.raw())) if (p.kind === 'plan' && p.data && p.data.gcal) { delete p.data.gcal; }
     Store.setSettings({});
     emit();
@@ -59,7 +59,7 @@ window.GCal = (() => {
       const o = opts(), calId = o.calendar || 'primary';
       try {
         const all = Object.values(Store.raw()).filter(p => p.kind === 'plan');
-        // 1) Daybook → Google
+        // 1) Yliop → Google
         if (o.push) {
           for (const p of all) {
             if (!Store.mine(p)) continue;
@@ -78,7 +78,7 @@ window.GCal = (() => {
             }
           }
         }
-        // 2) Google → Daybook (from 2 months ago to a year ahead)
+        // 2) Google → Yliop (from 2 months ago to a year ahead)
         if (o.pull) {
           const min = U.addDays(new Date(), -60).toISOString(), max = U.addDays(new Date(), 400).toISOString();
           const events = await api.list(calId, min, max);
