@@ -1,6 +1,8 @@
 // Čeština
 'use strict';
 I18N.dict.cs = {
+  "A new version is being prepared. Try again in a few minutes.": "Připravuje se nová verze. Zkus to znovu za pár minut.",
+  "No internet connection. Daybook will check again later.": "Bez připojení k internetu. Daybook to zkusí později znovu.",
   "Tasks": "Úkoly",
   "More": "Více",
   "Add a task": "Přidat úkol",

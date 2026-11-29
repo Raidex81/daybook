@@ -223,6 +223,13 @@ function sendUpdate(patch) {
   if (win && !win.isDestroyed()) win.webContents.send('update:status', updateState);
 }
 const newer = (a, b) => { const x = String(a).replace(/^v/, '').split('.').map(Number), y = String(b).replace(/^v/, '').split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); } return false; };
+// A release whose files are still uploading, or no internet, is not something the person can fix.
+function friendlyError(e) {
+  const m = String(e && e.message || e);
+  if (/latest(-mac)?\.yml|404/i.test(m)) return { state: 'pending' };
+  if (/ENOTFOUND|ETIMEDOUT|ECONNRESET|EAI_AGAIN|net::ERR_/i.test(m)) return { state: 'offline' };
+  return { state: 'error', message: m.split('\n')[0].slice(0, 160) };
+}
 let autoUpdater = null;
 function getUpdater() {
   if (autoUpdater || process.platform !== 'win32') return autoUpdater;
@@ -235,7 +242,7 @@ function getUpdater() {
     autoUpdater.on('update-not-available', () => sendUpdate({ state: 'latest' }));
     autoUpdater.on('download-progress', (p) => sendUpdate({ state: 'downloading', percent: Math.round(p.percent) }));
     autoUpdater.on('update-downloaded', (i) => sendUpdate({ state: 'ready', version: i.version }));
-    autoUpdater.on('error', (e) => sendUpdate({ state: 'error', message: String(e && e.message || e).slice(0, 200) }));
+    autoUpdater.on('error', (e) => sendUpdate(friendlyError(e)));
   } catch (e) { autoUpdater = null; }
   return autoUpdater;
 }
@@ -243,7 +250,7 @@ async function checkForUpdates(manual) {
   if (!app.isPackaged) { if (manual) sendUpdate({ state: 'dev' }); return updateState; }
   if (process.platform === 'win32') {
     const u = getUpdater();
-    if (u) { try { await u.checkForUpdates(); } catch (e) { sendUpdate({ state: 'error', message: String(e.message || e).slice(0, 200) }); } }
+    if (u) { try { await u.checkForUpdates(); } catch (e) { sendUpdate(friendlyError(e)); } }
     return updateState;
   }
   try {
@@ -253,7 +260,7 @@ async function checkForUpdates(manual) {
     const rel = await res.json();
     if (newer(rel.tag_name, app.getVersion())) sendUpdate({ state: 'manual', version: String(rel.tag_name).replace(/^v/, ''), url: RELEASES });
     else sendUpdate({ state: 'latest' });
-  } catch (e) { sendUpdate({ state: 'error', message: String(e.message || e).slice(0, 200) }); }
+  } catch (e) { sendUpdate(friendlyError(e)); }
   return updateState;
 }
 handle('update:check', () => checkForUpdates(true));

@@ -1,6 +1,8 @@
 // Português (Portugal)
 'use strict';
 I18N.dict.pt = {
+  "A new version is being prepared. Try again in a few minutes.": "Está a ser preparada uma nova versão. Tenta de novo daqui a uns minutos.",
+  "No internet connection. Daybook will check again later.": "Sem ligação à internet. O Daybook volta a procurar mais tarde.",
   "Tasks": "Tarefas",
   "More": "Mais",
   "Add a task": "Adicionar uma tarefa",

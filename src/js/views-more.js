@@ -469,7 +469,7 @@ function bindGcal(el) {
 
 function updText() {
   const u = Updates.get();
-  return ({ checking: t('Checking…'), latest: t('You have the latest version.'), downloading: t('Downloading version {v}… {p}%', { v: u.version || '', p: u.percent || 0 }), ready: t('Daybook {v} is ready to install.', { v: u.version }), manual: t('Daybook {v} is available.', { v: u.version }), error: t('Could not check for updates: {e}', { e: u.message || '' }), dev: t('Updates work in the installed app, not in development mode.') }[u.state]) || t('Daybook checks for updates when it starts.');
+  return ({ checking: t('Checking…'), latest: t('You have the latest version.'), downloading: t('Downloading version {v}… {p}%', { v: u.version || '', p: u.percent || 0 }), ready: t('Daybook {v} is ready to install.', { v: u.version }), manual: t('Daybook {v} is available.', { v: u.version }), error: t('Could not check for updates: {e}', { e: u.message || '' }), pending: t('A new version is being prepared. Try again in a few minutes.'), offline: t('No internet connection. Daybook will check again later.'), dev: t('Updates work in the installed app, not in development mode.') }[u.state]) || t('Daybook checks for updates when it starts.');
 }
 
 // ---------- WELCOME GUIDE ----------

@@ -1,7 +1,7 @@
 {
   "name": "daybook",
   "productName": "Daybook",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "Interactive digital diary: plans, routines, expenses, menus, lists and notes in one place, shared with the people you choose.",
   "main": "main.js",
   "author": "Alfredo",
@@ -65,7 +65,7 @@
         "provider": "github",
         "owner": "Raidex81",
         "repo": "daybook",
-        "releaseType": "release"
+        "releaseType": "draft"
       }
     ]
   },
