@@ -17,12 +17,14 @@
     <nav id="nav" class="nav" aria-label="Sections"></nav>
     <div class="side-foot">
       <button class="sync-pill" id="sync-pill" type="button"><span class="dot"></span><span id="sync-text">On this computer</span></button>
+      <button class="rail-toggle" id="rail-toggle" type="button"></button>
     </div>
   </aside>
   <main class="main">
     <header class="top">
       <button class="icon-btn menu-btn" id="menu-btn" type="button" aria-label="Menu"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
       <div class="hello"><h1 id="page-title">Today</h1><p id="page-sub"></p></div>
+      <div id="top-extra" class="top-extra"></div>
       <div class="search"><input id="search" type="search" placeholder="Search your diary" autocomplete="off"><div id="search-results" class="search-results" hidden></div></div>
     </header>
     <div id="update-bar" class="update-bar" hidden></div>
@@ -42,6 +44,7 @@
 <script src="js/store.js"></script>
 <script src="js/cloud.js"></script>
 <script src="js/stickers.js"></script>
+<script src="js/gcal.js"></script>
 <script src="js/views-plan.js"></script>
 <script src="js/views-money.js"></script>
 <script src="js/views-food.js"></script>

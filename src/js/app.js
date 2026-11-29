@@ -24,9 +24,16 @@
     let grp = null, html = '';
     for (const s of enabled()) {
       if (s.grp !== grp) { grp = s.grp; html += `<div class="grp">${esc(t(grp))}</div>`; }
-      html += `<a href="#${s.id}" class="${s.id === current ? 'on' : ''}" style="--c:${s.c}"><span class="tab">${U.icon(s.ic)}</span>${esc(t(s.label))}</a>`;
+      html += `<a href="#${s.id}" class="${s.id === current ? 'on' : ''}" style="--c:${s.c}" data-tip="${esc(t(s.label))}" aria-label="${esc(t(s.label))}"><span class="tab">${U.icon(s.ic)}</span><span class="lbl">${esc(t(s.label))}</span></a>`;
     }
     $('#nav').innerHTML = html;
+    const rail = (Store.settings().nav || 'icons') === 'icons';
+    $('#app').classList.toggle('rail', rail);
+    const tg = $('#rail-toggle');
+    tg.innerHTML = U.icon(rail ? 'right' : 'left') + `<span class="lbl">${esc(t('Hide names'))}</span>`;
+    tg.dataset.tip = rail ? t('Show names') : t('Hide names');
+    tg.setAttribute('aria-label', tg.dataset.tip);
+    $('#sync-pill').dataset.tip = $('#sync-text').textContent;
     $('#brand-sub').textContent = Store.settings().name ? t("{name}'s diary", { name: Store.settings().name }) : t('your diary');
     $('#search').placeholder = t('Search your diary');
     $('#menu-btn').setAttribute('aria-label', t('Menu'));
@@ -47,6 +54,7 @@
     const v = V[current];
     $('#page-title').textContent = v.title();
     $('#page-sub').textContent = v.sub ? v.sub() : '';
+    $('#top-extra').innerHTML = v.top ? v.top() : '';
     const scroll = view.scrollTop;
     try { v.render(view); }
     catch (e) { console.error(e); view.innerHTML = `<div class="empty"><b>${esc(t('Something went wrong on this page.'))}</b>${esc(e.message)}</div>`; }
@@ -120,6 +128,23 @@
     }
     if (!e.target.closest('.search')) $('#search-results').hidden = true;
   });
+  $('#rail-toggle').onclick = () => Store.setSettings({ nav: (Store.settings().nav || 'icons') === 'icons' ? 'full' : 'icons' });
+
+  // One floating label for everything with data-tip (sidebar icons, buttons).
+  const tip = document.createElement('div'); tip.className = 'tip'; tip.hidden = true; document.body.appendChild(tip);
+  const showTip = (el) => {
+    if (!el || !el.dataset.tip) return;
+    if (el.closest('.side') && !$('#app').classList.contains('rail')) return;
+    tip.textContent = el.dataset.tip; tip.hidden = false;
+    const r = el.getBoundingClientRect(), z = parseFloat(getComputedStyle(document.body).zoom) || 1;
+    const inSide = !!el.closest('.side');
+    const x = inSide ? r.right / z + 10 : (r.left + r.width / 2) / z - tip.offsetWidth / 2;
+    const y = inSide ? (r.top + r.height / 2) / z - tip.offsetHeight / 2 : r.bottom / z + 8;
+    tip.style.left = Math.max(6, Math.min(x, innerWidth / z - tip.offsetWidth - 6)) + 'px'; tip.style.top = y + 'px';
+  };
+  document.addEventListener('mouseover', (e) => { const el = e.target.closest('[data-tip]'); if (el) showTip(el); else tip.hidden = true; });
+  document.addEventListener('focusin', (e) => { const el = e.target.closest('[data-tip]'); if (el) showTip(el); else tip.hidden = true; });
+  document.addEventListener('scroll', () => { tip.hidden = true; }, true);
   $('#menu-btn').onclick = () => $('#app').classList.toggle('nav-open');
   $('#sync-pill').onclick = () => { location.hash = 'people'; };
   $('#search').addEventListener('input', U.debounce((e) => search(e.target.value), 150));
@@ -169,6 +194,7 @@
     go();
     if (window.daybook.getUpdate) window.daybook.getUpdate().then(st => { upd = st || upd; renderUpdate(); }).catch(() => {});
     Cloud.init().catch(err => console.warn(err));
+    if (window.GCal) { GCal.on(() => { if (current === 'settings' && !typing()) schedule(); }); GCal.init().catch(err => console.warn(err)); }
     if (!Q.wallets().length && Store.settings().setupDone) Store.create('wallet', t('My expenses'), { budget: 0, entries: [], order: 0 });
   })();
 })();

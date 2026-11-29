@@ -52,6 +52,20 @@ How sharing works:
 
 The anon key is meant to be public. It is safe to build into the installer because the database rules decide what each signed-in person can see.
 
+## Google Calendar (two-way sync)
+
+Settings › Google Calendar › **Connect**. Daybook plans go to the chosen Google calendar, and Google events come into Daybook (from 2 months back to a year ahead). Changes are copied both ways every few minutes.
+
+One-time setup by the app owner, in Google Cloud Console (console.cloud.google.com):
+1. Create a project named **Daybook**.
+2. **APIs & Services › Library**: enable **Google Calendar API**.
+3. **Google Auth Platform › Branding**: app name Daybook, your support email. **Audience**: External. While the app is in *Testing*, add every person who will connect under **Test users** (up to 100).
+4. **Data Access › Add scopes**: `.../auth/calendar.events` and `.../auth/calendar.calendarlist.readonly`.
+5. **Clients › Create client › Desktop app**. Copy the client ID and secret.
+6. Running from source: copy `google.config.example.json` to `google.config.json` and paste them in. Releases: add them on GitHub under **Settings › Secrets and variables › Actions** as `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`. The release build puts them in the app. They are kept out of the repository on purpose.
+
+Note: while the Google app is in *Testing*, Google asks people to connect again every 7 days. To remove that limit, publish the app in Google Auth Platform › Audience. Because calendar access is a sensitive permission, Google then reviews it (privacy policy and a short description needed).
+
 ## Download, install and updates
 
 - **Download:** github.com/Raidex81/daybook/releases/latest. Windows: `Daybook-Setup-x.y.z.exe`. Mac: the `.dmg` for your Mac (`arm64` = Apple Silicon, `x64` = Intel).

@@ -407,6 +407,7 @@ V.settings = {
         <label class="f">${esc(t('Theme'))}</label><div class="seg" style="margin-top:6px">${[['light', t('Light')], ['dark', t('Dark')], ['system', t('Same as computer')]].map(([k, l]) => `<button class="${s.theme === k ? 'on' : ''}" data-theme="${k}">${esc(l)}</button>`).join('')}</div></div>
       <div class="card"><h2>${esc(t('Save a copy'))}</h2><p class="small muted">${esc(t('Daybook saves as you type and keeps a daily backup of the last 14 days. You can also save your whole diary to a file and open it on another computer.'))}</p>
         <div class="row"><button class="btn" data-export>${icon('down')}${esc(t('Save a copy'))}</button><button class="btn" data-import>${esc(t('Open a copy'))}</button><button class="btn ghost" data-backups>${esc(t('Automatic backups'))}</button></div></div>
+      <div class="card" id="gcal-card"><h2>${icon('calendar')} Google Calendar</h2>${gcalCard()}</div>
       <div class="card"><h2>${esc(t('Updates'))}</h2><p class="small muted" id="upd-text">${esc(updText())}</p>
         <div class="row"><button class="btn" data-upd-check>${icon('sync')}${esc(t('Check for updates'))}</button>${['ready', 'manual'].includes(Updates.get().state) ? `<button class="btn pri" data-upd-go>${esc(Updates.get().state === 'ready' ? t('Restart and update') : t('Download'))}</button>` : ''}</div></div>
       <div class="card"><h2>${esc(t('Start again'))}</h2><button class="btn" data-setup>${esc(t('Run the welcome setup again'))}</button> <span class="small muted" id="ver"></span></div>
@@ -426,11 +427,45 @@ V.settings = {
     el.querySelector('[data-import]').onclick = async () => { try { const o = await window.daybook.openJson(); if (o) { Store.importAll(o); U.toast(t('Copy opened and merged into your diary')); } } catch (err) { U.toast(err.message); } };
     el.querySelector('[data-backups]').onclick = () => window.daybook.openBackups();
     el.querySelector('[data-setup]').onclick = () => { save({ setupDone: false }); };
+    bindGcal(el);
     el.querySelector('[data-upd-check]').onclick = () => { const p = el.querySelector('#upd-text'); p.textContent = t('Checking…'); Updates.check().then(() => { const q = el.querySelector('#upd-text'); if (q) q.textContent = updText(); }); };
     const ug = el.querySelector('[data-upd-go]'); if (ug) ug.onclick = () => window.daybook.installUpdate();
     window.daybook.info().then(i => { const v = el.querySelector('#ver'); if (v) v.textContent = 'Daybook ' + i.version; }).catch(() => {});
   }
 };
+
+function gcalCard() {
+  const { esc } = U; const g = GCal.status(), o = GCal.opts();
+  if (!g.configured) return `<p class="muted">${esc(t('Google Calendar is not set up in this copy of Daybook yet.'))}</p>`;
+  if (!g.connected) return `<p class="muted">${esc(t('Your Daybook plans appear in Google Calendar, and your Google events appear in Daybook. Changes on either side are copied to the other.'))}</p><button class="btn pri" data-gc-connect>${esc(t('Connect Google Calendar'))}</button><p class="small" id="gc-msg" role="status">${esc(GCal.lastError())}</p>`;
+  return `<p><b>${esc(t('Connected'))}</b>${g.email ? ' · ' + esc(g.email) : ''}</p>
+    <label class="f">${esc(t('Calendar'))}<select class="i" id="gc-cal"><option value="${esc(o.calendar)}">${esc(o.calendar === 'primary' ? t('Main calendar') : o.calendar)}</option></select></label>
+    <label class="choice" style="margin-top:10px"><input type="checkbox" id="gc-push" ${o.push ? 'checked' : ''}>${esc(t('Send my Daybook plans to Google Calendar'))}</label>
+    <label class="choice" style="margin-top:8px"><input type="checkbox" id="gc-pull" ${o.pull ? 'checked' : ''}>${esc(t('Bring Google Calendar events into Daybook'))}</label>
+    <p class="small muted" id="gc-msg" role="status">${esc(GCal.lastError() ? t('Sync problem: {e}', { e: GCal.lastError() }) : GCal.busy() ? t('Syncing…') : GCal.lastSync() ? t('Last synced at {t}', { t: GCal.lastSync() }) : '')}</p>
+    <div class="row"><button class="btn" data-gc-sync>${U.icon('sync')}${esc(t('Sync now'))}</button><button class="btn ghost danger" data-gc-off>${esc(t('Disconnect'))}</button></div>`;
+}
+function bindGcal(el) {
+  const card = el.querySelector('#gcal-card'); if (!card) return;
+  const msg = () => card.querySelector('#gc-msg');
+  const c = card.querySelector('[data-gc-connect]');
+  if (c) c.onclick = async () => { msg().textContent = t('Finish signing in in your web browser…'); try { await GCal.connect(); App.render(); } catch (e) { msg().textContent = e.message; } };
+  const s = card.querySelector('[data-gc-sync]'); if (s) s.onclick = () => { msg().textContent = t('Syncing…'); GCal.syncNow().then(() => App.render()); };
+  const off = card.querySelector('[data-gc-off]');
+  if (off) off.onclick = async () => { if (await U.ask(t('Disconnect Google Calendar?'), t('Your plans stay in Daybook and your events stay in Google. They just stop being copied.'), t('Disconnect'))) { await GCal.disconnect(); App.render(); } };
+  const set = (patch) => Store.setSettings({ gcal: Object.assign({}, GCal.opts(), patch) });
+  const p1 = card.querySelector('#gc-push'); if (p1) p1.onchange = () => set({ push: p1.checked });
+  const p2 = card.querySelector('#gc-pull'); if (p2) p2.onchange = () => set({ pull: p2.checked });
+  const sel = card.querySelector('#gc-cal');
+  if (sel) {
+    GCal.calendars().then(list => {
+      if (!document.body.contains(sel)) return;
+      const cur = GCal.opts().calendar;
+      sel.innerHTML = list.map(cal => `<option value="${U.esc(cal.primary ? 'primary' : cal.id)}" ${(cal.primary ? 'primary' : cal.id) === cur ? 'selected' : ''}>${U.esc(cal.name)}${cal.primary ? ' (' + U.esc(t('Main calendar')) + ')' : ''}</option>`).join('');
+    }).catch(() => {});
+    sel.onchange = () => { set({ calendar: sel.value }); GCal.syncNow(); };
+  }
+}
 
 function updText() {
   const u = Updates.get();

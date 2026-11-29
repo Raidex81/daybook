@@ -29,6 +29,12 @@ jobs:
           if ! git rev-parse -q --verify "refs/tags/$V" >/dev/null; then
             git tag "$V" && git push origin "$V"
           fi
+      - name: Add the Google Calendar client (from repository secrets)
+        shell: bash
+        run: node -e "require('fs').writeFileSync('google.config.json', JSON.stringify({clientId: process.env.GID || '', clientSecret: process.env.GSECRET || ''}))"
+        env:
+          GID: ${{ secrets.GOOGLE_CLIENT_ID }}
+          GSECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
       - run: npm install
       - name: Build and publish (Windows)
         run: npx electron-builder --win --publish always
@@ -44,6 +50,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Add the Google Calendar client (from repository secrets)
+        shell: bash
+        run: node -e "require('fs').writeFileSync('google.config.json', JSON.stringify({clientId: process.env.GID || '', clientSecret: process.env.GSECRET || ''}))"
+        env:
+          GID: ${{ secrets.GOOGLE_CLIENT_ID }}
+          GSECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
       - run: npm install
       - name: Build and publish (macOS)
         run: npx electron-builder --mac --publish always

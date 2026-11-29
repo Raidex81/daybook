@@ -1,7 +1,7 @@
 {
   "name": "daybook",
   "productName": "Daybook",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "description": "Interactive digital diary: plans, routines, expenses, menus, lists and notes in one place, shared with the people you choose.",
   "main": "main.js",
   "author": "Alfredo",
@@ -23,6 +23,8 @@
     "files": [
       "main.js",
       "preload.js",
+      "google.js",
+      "google.config.json",
       "src/**/*",
       "build/icon.png"
     ],

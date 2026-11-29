@@ -22,5 +22,10 @@ contextBridge.exposeInMainWorld('daybook', {
   checkUpdate: call('update:check'),
   getUpdate: call('update:get'),
   installUpdate: call('update:install'),
+  gcal: {
+    status: call('gcal:status'), connect: call('gcal:connect'), disconnect: call('gcal:disconnect'),
+    calendars: call('gcal:calendars'), list: call('gcal:list'), insert: call('gcal:insert'),
+    patch: call('gcal:patch'), remove: call('gcal:delete')
+  },
   onUpdate: (cb) => { const fn = (_e, s) => cb(s); ipcRenderer.on('update:status', fn); return () => ipcRenderer.removeListener('update:status', fn); }
 });

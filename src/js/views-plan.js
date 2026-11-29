@@ -133,64 +133,89 @@ function bindTimeline(el) {
   el.querySelectorAll('[data-edit-plan]').forEach(b => b.onclick = () => editPlan(Store.get(b.dataset.editPlan)));
 }
 
-// ---------- TODAY ----------
+// ---------- TODAY (dashboard) ----------
+const QUOTES = ['An organized life is a freer life.', 'Small steps every day add up to big changes.', 'Do today what your future self will thank you for.', 'One thing at a time, and that thing well.', 'A plan is a dream with a date.', 'Rest is part of the plan too.'];
+function specialList(flag, title) {
+  let l = Store.all('list').find(x => x.data[flag]);
+  if (!l) l = Store.create('list', title, { type: 'todo', [flag]: true, rows: [] });
+  return l;
+}
 V.today = {
-  title: () => { const h = new Date().getHours(); const n = Store.settings().name; const g = h < 12 ? t('Good morning') : h < 19 ? t('Good afternoon') : t('Good evening'); return n ? `${g}, ${n}` : g; },
-  sub: () => U.fmtDate(U.iso(), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }),
+  title: () => { const n = Store.settings().name; return (n ? t('Hello, {name}!', { name: n }) : t('Hello!')) + ' 👋'; },
+  sub: () => t('Organize your life. One step closer to your dreams.'),
+  top: () => {
+    const q = QUOTES[Math.floor(Date.now() / 864e5) % QUOTES.length];
+    return `<div class="quote-card">${U.icon('heart')}<span>“${U.esc(t(q))}”</span></div>`;
+  },
   render(el) {
-    const { esc } = U;
-    const day = U.iso(), now = new Date();
-    const plans = Q.plansOn(day);
+    const { esc, icon } = U;
+    const day = U.iso(), now = new Date(), nowHM = U.pad(now.getHours()) + ':' + U.pad(now.getMinutes());
+    const s = Store.settings();
+    const tiles = [
+      ['plans', 'calendar', t('My calendar'), t('See your events'), 'blue'],
+      ['routines', 'target', t('My habits'), t('Track your progress'), 'pink'],
+      ['money', 'chart', t('Finances'), t('Keep spending under control'), 'green'],
+      ['notes', 'note', t('My notes'), t('Ideas and more'), 'orange']
+    ].filter(x => UI.on(x[0]));
+    // tasks: the "Today's tasks" list (created on first use)
+    const tasksList = Store.all('list').find(x => x.data.today);
+    const tasks = tasksList ? (tasksList.data.rows || []) : [];
+    // upcoming: from now on, next 6 plans
+    const upcoming = Store.all('plan').filter(p => !p.data.done && (p.data.date > day || (p.data.date === day && (!p.data.time || p.data.time >= nowHM))))
+      .sort((a, b) => (a.data.date + (a.data.time || '00:00')).localeCompare(b.data.date + (b.data.time || '00:00'))).slice(0, 6);
     const habits = Store.all('habit');
-    const doneH = habits.filter(h => (h.data.log || {})[day]).length;
-    const mk = Q.monthKey();
-    let spent = 0; Q.wallets().forEach(w => (w.data.entries || []).forEach(e => { if (e.date.startsWith(mk) && e.type !== 'in') spent += +e.amount || 0; }));
-    const wsIso = U.iso(U.weekStart());
-    const weekPlans = Store.all('plan').filter(p => p.data.date >= wsIso && p.data.date <= U.iso(U.addDays(U.weekStart(), 6))).length;
-    const openItems = Store.all('list').reduce((n, l) => n + (l.data.rows || []).filter(r => !r.done).length, 0);
-    const menu = Q.menuFor(wsIso); const todayIdx = (now.getDay() + 6) % 7;
-    const meal = menu && menu.data.days && menu.data.days[todayIdx];
-    const routine = Store.all('routine').find(r => r.data.when === (now.getHours() < 14 ? 'morning' : 'evening')) || Store.all('routine')[0];
+    const ws = U.weekStart();
+    const quick = Store.all('list').find(x => x.data.quick);
+    const quickRows = quick ? (quick.data.rows || []) : [];
+    const TASK_ICONS = ['check', 'star', 'heart', 'cart', 'bulb', 'home'];
+    const taskRow = (r, i, listId, ro) => `<li class="${r.done ? 'done' : ''}" data-row="${esc(r.id)}"><input type="checkbox" class="tick" ${r.done ? 'checked' : ''} ${ro ? 'disabled' : ''} aria-label="${esc(r.text)}"><span class="t" ${ro ? '' : 'data-edit'}>${esc(r.text)}</span><span class="row-ic" style="--c:${D.COLORS[i % D.COLORS.length]}">${icon(TASK_ICONS[i % TASK_ICONS.length])}</span>${ro ? '' : `<button class="icon-btn x" data-rm aria-label="${esc(t('Remove'))}" data-tip="${esc(t('Remove'))}">${icon('trash')}</button>`}</li>`;
+    const whenLabel = (p) => p.data.date === day ? (p.data.time || t('Today')) : U.fmtDate(p.data.date, { weekday: 'short', day: 'numeric' }) + (p.data.time ? ' · ' + p.data.time : '');
 
     el.innerHTML = `
-      <div class="hero"><div><h2>${esc(plans.length ? tn(plans.length, 'plan today', 'plans today') : t('Nothing planned today — enjoy it'))}</h2>
-        <p>${esc(habits.length ? t('{d} of {n} habits ticked', { d: doneH, n: habits.length }) : t('Add a habit to start a streak.'))}</p></div>
-        <div class="date-block"><b>${now.getDate()}</b><span>${esc(U.monthName(now.getMonth()))}</span></div></div>
-      <div class="stat-row">
-        ${UI.on('money') ? `<div class="stat"><small>${esc(t('Spent this month'))}</small><b>${esc(U.money(spent))}</b></div>` : ''}
-        ${UI.on('plans') ? `<div class="stat"><small>${esc(t('Plans this week'))}</small><b>${weekPlans}</b></div>` : ''}
-        ${UI.on('lists') ? `<div class="stat"><small>${esc(t('Open list items'))}</small><b>${openItems}</b></div>` : ''}
-        ${UI.on('routines') ? `<div class="stat"><small>${esc(t('Habits today'))}</small><b>${doneH}/${habits.length}</b></div>` : ''}
+      ${tiles.length ? `<div class="tiles">${tiles.map(([id, ic, a, b, c]) => `<a class="tile tile-${c}" href="#${id}"><span class="tile-ic">${icon(ic)}</span><span class="tile-tx"><b>${esc(a)}</b><small>${esc(b)}</small></span>${icon('right')}</a>`).join('')}</div>` : ''}
+      <div class="dash3">
+        <div class="card dash"><h3>${esc(t("Today's tasks"))}<span class="sp"></span>${tasksList ? `<a class="more-link" href="#lists">${esc(t('See all'))} →</a>` : ''}</h3>
+          <ul class="checks"${tasksList ? ` data-list="${esc(tasksList.id)}"` : ''}>${tasks.length ? tasks.map((r, i) => taskRow(r, i, tasksList.id, !Store.canEdit(tasksList))).join('') : `<li class="muted">${esc(t('Nothing yet — add your first task below.'))}</li>`}</ul>
+          <form class="add-row" id="task-add"><input class="i" placeholder="${esc(t('Add a task'))}" aria-label="${esc(t('Add a task'))}"><button class="btn" data-tip="${esc(t('Add'))}">${icon('plus')}</button></form></div>
+        <div class="card dash"><h3>${esc(t('Upcoming events'))}<span class="sp"></span><a class="more-link" href="#plans">${esc(t('See calendar'))} →</a></h3>
+          ${upcoming.length ? `<ul class="events">${upcoming.map(p => `<li><span class="dot" style="background:${esc(p.data.color || '#2f6fed')}"></span><span class="ev-t">${esc(p.title)}</span><span class="ev-w">${esc(whenLabel(p))}</span></li>`).join('')}</ul>` : `<p class="muted">${esc(t('Nothing planned yet.'))}</p>`}
+          <form class="add-row" id="quick"><input class="i" placeholder="${esc(t('Quick add: 18:30 Dentist'))}" aria-label="${esc(t('Quick add'))}"><button class="btn" data-tip="${esc(t('Add'))}">${icon('plus')}</button></form></div>
+        <div class="card dash"><h3>${esc(t('Habits this week'))}<span class="sp"></span><a class="more-link" href="#routines">${esc(t('All'))} →</a></h3>
+          ${habits.length ? `<div class="hgrid" style="--n:${habits.length}"><span></span>${U.dow().map(d => `<span class="hd">${esc(d.slice(0, 1))}</span>`).join('')}
+            ${habits.map(h => `<span class="hn">${esc(h.title)}</span>${[0, 1, 2, 3, 4, 5, 6].map(i => { const di = U.iso(U.addDays(ws, i)); const on = (h.data.log || {})[di]; return `<button class="hdot ${on ? 'on' : ''} ${di === day ? 'td' : ''}" style="--c:${esc(h.data.color || '#0f9d8a')}" data-hd="${esc(h.id)}" data-day="${di}" data-tip="${esc(h.title + ' · ' + U.fmtDate(di))}" aria-label="${esc(h.title + ' ' + U.fmtDate(di))}"></button>`; }).join('')}`).join('')}</div>`
+          : `<p class="muted">${esc(t('Drink water, read 10 pages, walk 30 minutes… pick one small thing.'))}</p><a class="btn" href="#routines">${icon('plus')}${esc(t('Habit'))}</a>`}</div>
       </div>
-      <div class="cols">
-        <div class="stack">
-          <div class="card tape" style="--c:var(--sky)"><h2>${esc(t('Your day'))}<span class="sp"></span><button class="btn ghost" data-new-plan>${U.icon('plus')}${esc(t('Plan'))}</button></h2>
-            ${timeline(plans)}
-            <form class="add-row" id="quick"><input class="i" placeholder="${esc(t('Quick add: 18:30 Dentist'))}" aria-label="${esc(t('Quick add'))}"><button class="btn">${U.icon('plus')}</button></form></div>
-          ${UI.on('notes') ? `<div class="card"><h2>${esc(t("Today's note"))}<span class="sp"></span><a class="btn ghost" href="#notes">${esc(t('Open notes'))}</a></h2>
-            <textarea class="i" id="today-note" placeholder="${esc(t('A thought, a worry, a win…'))}">${esc((Store.all('note').find(n => n.data.date === day) || { data: {} }).data.text || '')}</textarea></div>` : ''}
-        </div>
-        <div class="stack">
-          ${UI.on('routines') ? `<div class="card tape" style="--c:var(--teal)"><h2>${esc(t('Habits'))}<span class="sp"></span><a class="btn ghost" href="#routines">${esc(t('All'))}</a></h2>
-            ${habits.length ? `<ul class="checks">${habits.map(h => `<li><input type="checkbox" class="tick" data-habit="${esc(h.id)}" ${(h.data.log || {})[day] ? 'checked' : ''}><span class="t">${esc(h.title)}</span><span class="pill">${esc(tn(streak(h), 'day', 'days'))}</span></li>`).join('')}</ul>` : `<p class="muted">${esc(t('No habits yet.'))}</p>`}</div>` : ''}
-          ${UI.on('routines') && routine ? `<div class="card"><h2>${esc(routine.title)}</h2>${routineChecks(routine, day)}</div>` : ''}
-          ${UI.on('menu') ? `<div class="card tape" style="--c:var(--acc)"><h2>${esc(t('On the menu'))}<span class="sp"></span><a class="btn ghost" href="#menu">${esc(t('Week'))}</a></h2>
-            ${meal && (meal.lunch || meal.dinner) ? `<p><b>${esc(t('Lunch'))}:</b> ${esc(meal.lunch || '—')}<br><b>${esc(t('Dinner'))}:</b> ${esc(meal.dinner || '—')}</p>` : `<p class="muted">${esc(t('Nothing planned.'))} <a href="#food">${esc(t('Need an idea?'))}</a></p>`}</div>` : ''}
-        </div>
+      <div class="dash3 bottom">
+        <div class="motto">${leafArt()}<p>${esc(t('Discipline today, results tomorrow.'))}</p></div>
+        <div class="card dash"><h3>${esc(t('Quick notes'))}</h3>
+          <ul class="checks"${quick ? ` data-list="${esc(quick.id)}"` : ''}>${quickRows.length ? quickRows.map((r, i) => taskRow(r, i, quick.id, !Store.canEdit(quick)).replace(/<span class="row-ic"[^]*?<\/span>/, '')).join('') : `<li class="muted">${esc(t('Jot something down…'))}</li>`}</ul>
+          <form class="add-row" id="note-add"><input class="i" placeholder="${esc(t('Write a quick note'))}"><button class="btn" data-tip="${esc(t('Add'))}">${icon('plus')}</button></form></div>
+        <div class="sticky"><span class="tape"></span><div class="sticky-t" contenteditable="true" spellcheck="false" id="sticky" aria-label="${esc(t('Sticky note'))}">${esc(s.sticky != null ? s.sticky : t('Small habits, big changes'))}</div>${icon('heart')}</div>
       </div>`;
-    bindTimeline(el);
-    el.querySelector('[data-new-plan]').onclick = () => editPlan(null, day);
-    el.querySelector('#quick').onsubmit = (e) => { e.preventDefault(); const v = e.target.querySelector('input').value.trim(); if (v) quickPlan(v, day); };
-    el.querySelectorAll('[data-habit]').forEach(c => c.onchange = () => Store.update(c.dataset.habit, d => { d.log = d.log || {}; if (c.checked) d.log[day] = true; else delete d.log[day]; }));
-    bindRoutine(el);
-    const tn_ = el.querySelector('#today-note');
-    if (tn_) tn_.oninput = U.debounce(() => {
-      let n = Store.all('note').find(x => x.data.date === day);
-      if (!n) n = Store.create('note', U.fmtDate(day, { day: 'numeric', month: 'long', year: 'numeric' }), { date: day, text: '', ink: '', stickers: [] });
-      Store.update(n.id, d => { d.text = tn_.value; }, { silent: true });
-    }, 500);
+
+    UI.bindChecks(el);
+    el.querySelector('#task-add').onsubmit = (e) => {
+      e.preventDefault(); const v = e.target.querySelector('input').value.trim(); if (!v) return;
+      const l = specialList('today', t("Today's tasks"));
+      Store.update(l.id, d => { (d.rows = d.rows || []).push({ id: U.uid(), text: v, done: false }); });
+      setTimeout(() => { const i = document.querySelector('#task-add input'); if (i) i.focus(); }, 40);
+    };
+    el.querySelector('#note-add').onsubmit = (e) => {
+      e.preventDefault(); const v = e.target.querySelector('input').value.trim(); if (!v) return;
+      const l = specialList('quick', t('Quick notes'));
+      Store.update(l.id, d => { (d.rows = d.rows || []).push({ id: U.uid(), text: v, done: false }); });
+      setTimeout(() => { const i = document.querySelector('#note-add input'); if (i) i.focus(); }, 40);
+    };
+    el.querySelector('#quick').onsubmit = (e) => { e.preventDefault(); const v = e.target.querySelector('input').value.trim(); if (v) { quickPlan(v, day); U.toast(t('Added to your calendar')); } };
+    el.querySelectorAll('[data-hd]').forEach(b => b.onclick = () => Store.update(b.dataset.hd, d => { d.log = d.log || {}; if (d.log[b.dataset.day]) delete d.log[b.dataset.day]; else d.log[b.dataset.day] = true; }));
+    const st = el.querySelector('#sticky');
+    st.onblur = () => Store.setSettings({ sticky: st.textContent.trim() });
+    st.onkeydown = (k) => { if (k.key === 'Enter' && !k.shiftKey) { k.preventDefault(); st.blur(); } };
   }
 };
+function leafArt() {
+  return `<svg viewBox="0 0 120 120" class="leaf" aria-hidden="true"><path d="M60 112V58" stroke="#2e9e5b" stroke-width="4" stroke-linecap="round"/><path d="M60 70C34 70 22 52 24 30c22 0 38 14 36 40z" fill="#4cb782"/><path d="M60 58c0-26 14-42 38-44 2 26-14 44-38 44z" fill="#2e9e5b"/><path d="M60 92c-14 0-24-8-26-20 14-2 26 6 26 20z" fill="#7fd0a6"/></svg>`;
+}
 function streak(h) { let n = 0; const log = h.data.log || {}; let d = new Date(); if (!log[U.iso(d)]) d = U.addDays(d, -1); while (log[U.iso(d)]) { n++; d = U.addDays(d, -1); } return n; }
 function routineChecks(r, day) {
   const done = new Set(((r.data.log || {})[day]) || []);

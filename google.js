@@ -1,0 +1,150 @@
+// Google Calendar connection for Daybook (runs in the main process).
+// OAuth 2.0 for installed apps: the person signs in in their own browser, Google redirects to a
+// one-time local address (127.0.0.1), and Daybook keeps only the refresh token, encrypted with the
+// system keychain. Calendar calls go straight from this process to Google's API.
+'use strict';
+const { shell, safeStorage, net, app } = require('electron');
+const http = require('http');
+const crypto = require('crypto');
+const fs = require('fs');
+const path = require('path');
+
+const SCOPES = [
+  'https://www.googleapis.com/auth/calendar.events',
+  'https://www.googleapis.com/auth/calendar.calendarlist.readonly',
+  'openid', 'email'
+];
+const API = 'https://www.googleapis.com/calendar/v3';
+const TOKEN_FILE = () => path.join(app.getPath('userData'), 'google.bin');
+
+function readConfig() {
+  try {
+    const c = JSON.parse(fs.readFileSync(path.join(__dirname, 'google.config.json'), 'utf8'));
+    return c.clientId && c.clientSecret ? c : null;
+  } catch { return null; }
+}
+function loadTokens() {
+  try {
+    const buf = fs.readFileSync(TOKEN_FILE());
+    return JSON.parse(safeStorage.isEncryptionAvailable() ? safeStorage.decryptString(buf) : buf.toString('utf8'));
+  } catch { return null; }
+}
+function saveTokens(t) {
+  const text = JSON.stringify(t);
+  fs.writeFileSync(TOKEN_FILE(), safeStorage.isEncryptionAvailable() ? safeStorage.encryptString(text) : Buffer.from(text, 'utf8'));
+}
+let tokens = null;
+const b64url = (buf) => buf.toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+
+async function tokenRequest(params) {
+  const res = await net.fetch('https://oauth2.googleapis.com/token', {
+    method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams(params).toString()
+  });
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) { const e = new Error(json.error_description || json.error || ('Google ' + res.status)); e.code = json.error; throw e; }
+  return json;
+}
+
+function status() {
+  const cfg = readConfig();
+  if (!tokens) tokens = loadTokens();
+  return { configured: !!cfg, connected: !!(tokens && tokens.refresh_token), email: tokens && tokens.email || '' };
+}
+
+// Opens Google sign-in in the default browser and waits (up to 5 minutes) for the redirect.
+function connect(pageText) {
+  const cfg = readConfig();
+  if (!cfg) return Promise.reject(new Error('Google Calendar is not set up in this copy of Daybook (google.config.json).'));
+  const verifier = b64url(crypto.randomBytes(48));
+  const challenge = b64url(crypto.createHash('sha256').update(verifier).digest());
+  const state = b64url(crypto.randomBytes(16));
+  return new Promise((resolve, reject) => {
+    const server = http.createServer(async (req, res) => {
+      const u = new URL(req.url, 'http://127.0.0.1');
+      if (u.pathname !== '/callback') { res.writeHead(404); res.end(); return; }
+      const ok = u.searchParams.get('state') === state && u.searchParams.get('code');
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+      res.end(`<!doctype html><meta charset="utf-8"><title>Daybook</title><body style="font:18px system-ui;display:grid;place-items:center;height:90vh;background:#f3f5f9;color:#151a24"><div style="text-align:center"><div style="font-size:48px">${ok ? '✓' : '✕'}</div><p>${ok ? pageText.ok : pageText.fail}</p></div></body>`);
+      clearTimeout(timer); server.close();
+      if (!ok) { reject(new Error(u.searchParams.get('error') || 'Sign-in was cancelled.')); return; }
+      try {
+        const port = server.address() ? server.address().port : redirectPort;
+        const t = await tokenRequest({ code: u.searchParams.get('code'), client_id: cfg.clientId, client_secret: cfg.clientSecret, redirect_uri: `http://127.0.0.1:${redirectPort}/callback`, grant_type: 'authorization_code', code_verifier: verifier });
+        let email = '';
+        try { if (t.id_token) email = JSON.parse(Buffer.from(t.id_token.split('.')[1], 'base64').toString('utf8')).email || ''; } catch {}
+        tokens = { refresh_token: t.refresh_token, access_token: t.access_token, expires_at: Date.now() + (t.expires_in - 60) * 1000, email };
+        saveTokens(tokens);
+        resolve(status());
+      } catch (e) { reject(e); }
+    });
+    let redirectPort = 0;
+    const timer = setTimeout(() => { server.close(); reject(new Error('Google sign-in timed out. Try again.')); }, 5 * 60 * 1000);
+    server.listen(0, '127.0.0.1', () => {
+      redirectPort = server.address().port;
+      const url = 'https://accounts.google.com/o/oauth2/v2/auth?' + new URLSearchParams({
+        client_id: cfg.clientId, redirect_uri: `http://127.0.0.1:${redirectPort}/callback`, response_type: 'code',
+        scope: SCOPES.join(' '), code_challenge: challenge, code_challenge_method: 'S256',
+        access_type: 'offline', prompt: 'consent', state
+      }).toString();
+      shell.openExternal(url);
+    });
+  });
+}
+
+async function disconnect() {
+  if (!tokens) tokens = loadTokens();
+  if (tokens && tokens.refresh_token) {
+    try { await net.fetch('https://oauth2.googleapis.com/revoke?token=' + encodeURIComponent(tokens.refresh_token), { method: 'POST' }); } catch {}
+  }
+  tokens = null;
+  try { fs.unlinkSync(TOKEN_FILE()); } catch {}
+  return status();
+}
+
+async function accessToken() {
+  if (!tokens) tokens = loadTokens();
+  if (!tokens || !tokens.refresh_token) throw Object.assign(new Error('Not connected to Google Calendar.'), { code: 'not_connected' });
+  if (tokens.access_token && Date.now() < tokens.expires_at) return tokens.access_token;
+  const cfg = readConfig();
+  try {
+    const t = await tokenRequest({ client_id: cfg.clientId, client_secret: cfg.clientSecret, refresh_token: tokens.refresh_token, grant_type: 'refresh_token' });
+    tokens.access_token = t.access_token; tokens.expires_at = Date.now() + (t.expires_in - 60) * 1000;
+    saveTokens(tokens);
+    return tokens.access_token;
+  } catch (e) {
+    if (e.code === 'invalid_grant') { tokens = null; try { fs.unlinkSync(TOKEN_FILE()); } catch {} e.code = 'reconnect'; e.message = 'Google asked to sign in again.'; }
+    throw e;
+  }
+}
+
+async function call(method, url, body) {
+  const tok = await accessToken();
+  const res = await net.fetch(url, { method, headers: { Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
+  if (res.status === 204 || res.status === 410) return null; // deleted / already gone
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) { const e = new Error((json.error && json.error.message) || ('Google ' + res.status)); e.status = res.status; throw e; }
+  return json;
+}
+const cal = (id) => encodeURIComponent(id || 'primary');
+
+async function calendars() {
+  const r = await call('GET', `${API}/users/me/calendarList?minAccessRole=writer&maxResults=100`);
+  return (r.items || []).map(c => ({ id: c.id, name: c.summaryOverride || c.summary, primary: !!c.primary, color: c.backgroundColor }));
+}
+async function listEvents(calendarId, timeMin, timeMax) {
+  const out = []; let pageToken = '';
+  for (let guard = 0; guard < 20; guard++) {
+    const q = new URLSearchParams({ timeMin, timeMax, singleEvents: 'true', showDeleted: 'true', maxResults: '2500', orderBy: 'startTime' });
+    if (pageToken) q.set('pageToken', pageToken);
+    const r = await call('GET', `${API}/calendars/${cal(calendarId)}/events?${q}`);
+    out.push(...(r.items || []));
+    if (!r.nextPageToken) break; pageToken = r.nextPageToken;
+  }
+  return out.map(e => ({ id: e.id, status: e.status, updated: e.updated, summary: e.summary || '', description: e.description || '', start: e.start || {}, end: e.end || {}, recurringEventId: e.recurringEventId || '' }));
+}
+const insertEvent = (calendarId, ev) => call('POST', `${API}/calendars/${cal(calendarId)}/events`, ev);
+const patchEvent = (calendarId, id, ev) => call('PATCH', `${API}/calendars/${cal(calendarId)}/events/${encodeURIComponent(id)}`, ev);
+const deleteEvent = (calendarId, id) => call('DELETE', `${API}/calendars/${cal(calendarId)}/events/${encodeURIComponent(id)}`);
+
+module.exports = { status, connect, disconnect, calendars, listEvents, insertEvent, patchEvent, deleteEvent };

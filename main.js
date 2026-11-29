@@ -259,3 +259,14 @@ async function checkForUpdates(manual) {
 handle('update:check', () => checkForUpdates(true));
 handle('update:get', () => updateState);
 handle('update:install', () => { if (autoUpdater && updateState.state === 'ready') setImmediate(() => autoUpdater.quitAndInstall(false, true)); else shell.openExternal(RELEASES); return true; });
+
+// ---------- Google Calendar ----------
+const google = require('./google');
+handle('gcal:status', () => google.status());
+handle('gcal:connect', (_e, pageText) => google.connect(pageText || { ok: 'Daybook is connected to Google Calendar. You can close this tab.', fail: 'Google sign-in did not finish. Go back to Daybook and try again.' }));
+handle('gcal:disconnect', () => google.disconnect());
+handle('gcal:calendars', () => google.calendars());
+handle('gcal:list', (_e, calId, timeMin, timeMax) => google.listEvents(calId, timeMin, timeMax));
+handle('gcal:insert', (_e, calId, ev) => google.insertEvent(calId, ev));
+handle('gcal:patch', (_e, calId, id, ev) => google.patchEvent(calId, id, ev));
+handle('gcal:delete', (_e, calId, id) => google.deleteEvent(calId, id));
