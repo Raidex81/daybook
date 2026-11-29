@@ -1,11 +1,10 @@
 @echo off
-rem Starts Daybook from the source code (installs what it needs the first time).
+rem Starts Daybook from the source code. Output is also saved to scripts\last-run.log.
 cd /d "%~dp0\.."
-if not exist node_modules (
-  echo Installing Daybook's building blocks (first time only)...
-  call npm.cmd install || goto :err
-)
-call npm.cmd start
+echo Checking Daybook's building blocks...
+call npm.cmd install --no-audit --no-fund > scripts\last-install.log 2>&1 || (type scripts\last-install.log & goto :err)
+echo Starting Daybook...
+powershell -NoProfile -Command "npm.cmd start 2>&1 | Tee-Object -FilePath 'scripts\last-run.log'"
 exit /b
 :err
 echo Something went wrong. Take a screenshot of this window for Claude.

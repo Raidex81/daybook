@@ -19,7 +19,8 @@ window.D = {
     { id: 'guide', label: 'Welcome guide', ic: 'help', c: '#e8930c', grp: 'You', fixed: true }
   ],
   COLORS: ['#2f6fed', '#0f9d8a', '#2e9e5b', '#e8930c', '#e5534b', '#7c5ce6', '#d6458f', '#475569'],
-  CURRENCIES: ['EUR', 'USD', 'GBP', 'BRL', 'CHF', 'CAD', 'AUD', 'JPY', 'AOA', 'MZN', 'CVE', 'MXN', 'INR'],
+  // Common currencies first; every other world currency follows (see currencyOptions in views-more.js).
+  CURRENCIES: ['EUR', 'CZK', 'USD', 'GBP', 'BRL', 'CHF', 'PLN', 'HUF', 'RON', 'SEK', 'NOK', 'DKK', 'CAD', 'AUD', 'JPY', 'AOA', 'MZN', 'CVE', 'MXN', 'INR'],
   CATEGORIES: ['Groceries', 'Home', 'Bills', 'Transport', 'Health', 'Kids & school', 'Eating out', 'Leisure', 'Clothes', 'Gifts', 'Other'],
   INCOME_CATS: ['Salary', 'Extra', 'Refund', 'Other income'],
 

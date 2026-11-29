@@ -374,6 +374,16 @@ window.openShare = async function openShare(id) {
 };
 
 // ---------- SETTINGS ----------
+// Currency list: the common ones, then all others the system knows, each with its local name.
+function currencyOptions(sel) {
+  let all = [];
+  try { all = Intl.supportedValuesOf('currency'); } catch { all = []; }
+  let names = null; try { names = new Intl.DisplayNames([I18N.locale()], { type: 'currency' }); } catch {}
+  const label = (c) => { const n = names ? names.of(c) : ''; return n && n !== c ? `${c} — ${n}` : c; };
+  const rest = all.filter(c => !D.CURRENCIES.includes(c));
+  const opt = (c) => `<option value="${c}" ${sel === c ? 'selected' : ''}>${U.esc(label(c))}</option>`;
+  return D.CURRENCIES.map(opt).join('') + (rest.length ? `<option disabled>──────────</option>` + rest.map(opt).join('') : '');
+}
 V.settings = {
   title: () => t('Settings'),
   sub: () => t('Write it once — it appears everywhere in your diary'),
@@ -384,7 +394,7 @@ V.settings = {
       <div class="card"><h2>${esc(t('You'))}</h2><div class="fgrid">
         <label class="f">${esc(t('Your name'))}<input class="i" id="s-name" maxlength="60" value="${esc(s.name)}"></label>
         <label class="f">${esc(t('Language'))}<select class="i" id="s-lang">${I18N.LANGS.map(l => `<option value="${l.id}" ${s.lang === l.id ? 'selected' : ''}>${esc(l.label)}</option>`).join('')}</select></label>
-        <label class="f">${esc(t('Currency'))}<select class="i" id="s-cur">${D.CURRENCIES.map(c => `<option ${s.currency === c ? 'selected' : ''}>${c}</option>`).join('')}</select></label></div></div>
+        <label class="f">${esc(t('Currency'))}<select class="i" id="s-cur">${currencyOptions(s.currency)}</select></label></div></div>
       <div class="card"><h2>${esc(t('Expense categories'))}</h2><div class="chips" id="cats">${s.categories.map((c, i) => `<span class="chip">${esc(c)}<button data-rc="${i}" aria-label="${esc(t('Remove'))}">×</button></span>`).join('')}</div>
         <form class="add-row" id="addcat"><input class="i" maxlength="30" placeholder="${esc(t('New category'))}"><button class="btn">${icon('plus')}</button></form></div>
       <div class="card"><h2>${esc(t('Sections you use'))}</h2><p class="small muted">${esc(t('Hidden sections keep their data — switch them back on any time.'))}</p>
@@ -472,7 +482,7 @@ window.renderSetup = function renderSetup(el) {
       <label class="f">${esc(t('Language'))}<select class="i" id="w-lang">${I18N.LANGS.map(l => `<option value="${l.id}" ${s.lang === l.id ? 'selected' : ''}>${esc(l.label)}</option>`).join('')}</select></label>
       <label class="f">${esc(t('What should we call you?'))}<input class="i" id="w-name" maxlength="60" value="${esc(s.name)}" placeholder="${esc(t('Your name'))}"></label>`,
     () => `<h2>${esc(t('Money'))}</h2><p class="muted">${esc(t('Your currency and categories appear in every expense, total and chart.'))}</p>
-      <label class="f">${esc(t('Currency'))}<select class="i" id="w-cur">${D.CURRENCIES.map(c => `<option ${s.currency === c ? 'selected' : ''}>${c}</option>`).join('')}</select></label>
+      <label class="f">${esc(t('Currency'))}<select class="i" id="w-cur">${currencyOptions(s.currency)}</select></label>
       <label class="f">${esc(t('Categories (one per line)'))}<textarea class="i" id="w-cats" rows="8">${esc(s.categories.join('\n'))}</textarea></label>`,
     () => `<h2>${esc(t('Your sections'))}</h2><p class="muted">${esc(t('Keep what suits you. The rest stays in the background.'))}</p>
       <div class="choice-grid">${D.SECTIONS.filter(x => !x.fixed).map(x => `<label class="choice"><input type="checkbox" data-sec="${x.id}" ${s.sections[x.id] !== false ? 'checked' : ''}>${esc(t(x.label))}</label>`).join('')}</div>`,

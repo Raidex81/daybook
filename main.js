@@ -37,6 +37,22 @@ function createWindow() {
   });
   win.loadFile(INDEX);
 
+  // While running from source (npm start), write problems to daybook-debug.log in the project folder.
+  if (!app.isPackaged) {
+    const log = (...a) => { try { fs.appendFileSync(path.join(__dirname, 'daybook-debug.log'), `[${new Date().toISOString()}] ${a.join(' ')}\n`); } catch {} };
+    log('start', app.getVersion(), process.versions.electron, process.platform);
+    win.webContents.on('console-message', (e, level, message, line, sourceId) => {
+      const lv = typeof level === 'number' ? level : (e && e.level);
+      const msg = message || (e && e.message); const src = sourceId || (e && e.sourceId); const ln = line || (e && e.lineNumber);
+      if (lv === 'error' || lv === 'warning' || lv >= 2) log('console', lv, msg, src ? `${src}:${ln}` : '');
+    });
+    win.webContents.on('did-fail-load', (_e, code, desc, url) => log('did-fail-load', code, desc, url));
+    win.webContents.on('render-process-gone', (_e, d) => log('render-process-gone', JSON.stringify(d)));
+    win.webContents.on('preload-error', (_e, p, err) => log('preload-error', p, err && err.stack));
+    win.webContents.on('did-finish-load', () => log('loaded'));
+    process.on('uncaughtException', (err) => log('main-error', err && err.stack));
+  }
+
   // Links open in the default browser, never inside the app.
   win.webContents.setWindowOpenHandler(({ url }) => {
     if (/^https:\/\//i.test(url)) shell.openExternal(url);
