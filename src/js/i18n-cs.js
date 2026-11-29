@@ -1,6 +1,8 @@
 // Čeština
 'use strict';
 I18N.dict.cs = {
+  "Tasks": "Úkoly",
+  "More": "Více",
   "Add a task": "Přidat úkol",
   "Added to your calendar": "Přidáno do kalendáře",
   "Bring Google Calendar events into Daybook": "Přenášet události z Kalendáře Google do Daybooku",

@@ -27,6 +27,7 @@
       html += `<a href="#${s.id}" class="${s.id === current ? 'on' : ''}" style="--c:${s.c}" data-tip="${esc(t(s.label))}" aria-label="${esc(t(s.label))}"><span class="tab">${U.icon(s.ic)}</span><span class="lbl">${esc(t(s.label))}</span></a>`;
     }
     $('#nav').innerHTML = html;
+    renderTopbar();
     const rail = (Store.settings().nav || 'icons') === 'icons';
     $('#app').classList.toggle('rail', rail);
     const tg = $('#rail-toggle');
@@ -38,6 +39,20 @@
     $('#search').placeholder = t('Search your diary');
     $('#menu-btn').setAttribute('aria-label', t('Menu'));
   }
+
+  // Row of big buttons across the top: the everyday sections, then "More" for the rest.
+  const TOP = [['today', 'Today'], ['plans', 'Calendar'], ['lists', 'Tasks'], ['routines', 'Habits'], ['money', 'Expenses'], ['notes', 'Notes'], ['menu', 'Menu'], ['checklists', 'Checklists']];
+  function renderTopbar() {
+    const on = enabled(); const ids = new Set(on.map(x => x.id));
+    const main = TOP.filter(([id]) => ids.has(id));
+    const rest = on.filter(x => !TOP.some(([id]) => id === x.id));
+    const restOn = rest.some(x => x.id === current);
+    $('#topbar').innerHTML = main.map(([id, label]) => { const s = D.SECTIONS.find(x => x.id === id); return `<a href="#${id}" class="tb ${id === current ? 'on' : ''}" style="--c:${s.c}">${U.icon(s.ic)}<span>${esc(t(label))}</span></a>`; }).join('') +
+      (rest.length ? `<div class="tb-more"><button type="button" class="tb ${restOn ? 'on' : ''}" id="tb-more" aria-expanded="false">${U.icon('menu')}<span>${esc(t('More'))}</span></button><div class="tb-menu" id="tb-menu" hidden>${rest.map(s => `<a href="#${s.id}" class="${s.id === current ? 'on' : ''}" style="--c:${s.c}">${U.icon(s.ic)}<span>${esc(t(s.label))}</span></a>`).join('')}</div></div>` : '');
+    const b = $('#tb-more');
+    if (b) b.onclick = (e) => { e.stopPropagation(); const m = $('#tb-menu'); m.hidden = !m.hidden; const r = b.getBoundingClientRect(), z = parseFloat(getComputedStyle(document.body).zoom) || 1; m.style.left = Math.max(8, Math.min(r.left / z, innerWidth / z - 260)) + 'px'; m.style.top = (r.bottom / z) + 'px'; b.setAttribute('aria-expanded', String(!m.hidden)); };
+  }
+  document.addEventListener('click', (e) => { const m = document.getElementById('tb-menu'); if (m && !m.hidden && !e.target.closest('.tb-more')) m.hidden = true; });
 
   function render() {
     applyLook();

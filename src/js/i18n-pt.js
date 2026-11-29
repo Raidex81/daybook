@@ -1,6 +1,8 @@
 // Português (Portugal)
 'use strict';
 I18N.dict.pt = {
+  "Tasks": "Tarefas",
+  "More": "Mais",
   "Add a task": "Adicionar uma tarefa",
   "Added to your calendar": "Adicionado ao calendário",
   "Bring Google Calendar events into Daybook": "Trazer os eventos do Google Calendar para o Daybook",
