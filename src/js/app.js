@@ -70,6 +70,7 @@
     renderNav();
     const v = V[current];
     $('#page-title').textContent = v.title();
+    if (v.titleIcon) $('#page-title').insertAdjacentHTML('beforeend', v.titleIcon());
     $('#page-sub').textContent = v.sub ? v.sub() : '';
     $('#top-extra').innerHTML = v.top ? v.top() : '';
     const scroll = view.scrollTop;

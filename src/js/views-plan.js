@@ -188,7 +188,16 @@ function specialList(flag, title) {
   return l;
 }
 V.today = {
-  title: () => { const n = Store.settings().name; return (n ? t('Hello, {name}!', { name: n }) : t('Hello!')) + ' 👋'; },
+  // "Bom dia / Boa tarde / Boa noite, Alfredo!" with a small sun or moon that matches the hour.
+  title: () => { const n = Store.settings().name, h = new Date().getHours(); const g = h >= 5 && h < 12 ? t('Good morning') : h >= 12 && h < 20 ? t('Good afternoon') : t('Good evening'); return n ? `${g}, ${n}!` : `${g}!`; },
+  titleIcon: () => {
+    const h = new Date().getHours();
+    if (h >= 5 && h < 20) {
+      const rays = Array.from({ length: 8 }, (_, i) => `<line x1="32" y1="6" x2="32" y2="13" transform="rotate(${i * 45} 32 32)"/>`).join('');
+      return `<svg class="hi-ic hi-sun${h >= 17 ? ' late' : ''}" viewBox="0 0 64 64" aria-hidden="true"><defs><radialGradient id="hi-sun-g" cx="40%" cy="35%"><stop offset="0" stop-color="#fff6c8"/><stop offset=".55" stop-color="#ffc94d"/><stop offset="1" stop-color="#ff9a3c"/></radialGradient></defs><g class="rays">${rays}</g><circle cx="32" cy="32" r="13" fill="url(#hi-sun-g)" stroke="none"/></svg>`;
+    }
+    return `<svg class="hi-ic hi-moon" viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="hi-moon-g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e9ecff"/><stop offset="1" stop-color="#9aa8ff"/></linearGradient></defs><path d="M40 10a22 22 0 1 0 14 34A18 18 0 0 1 40 10z" fill="url(#hi-moon-g)" stroke="none"/><g class="stars" stroke="none" fill="#ffe27a"><circle cx="14" cy="14" r="2.2"/><circle cx="24" cy="6" r="1.4"/><circle cx="8" cy="28" r="1.6"/></g></svg>`;
+  },
   sub: () => t('Organize your life. One step closer to your dreams.'),
   top: () => {
     const q = QUOTES[Math.floor(Date.now() / 864e5) % QUOTES.length];

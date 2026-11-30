@@ -454,3 +454,15 @@ kbd{font:12px var(--ui);border:1px solid var(--line);border-bottom-width:2px;bor
 .skin{display:flex;align-items:center;gap:8px;padding:6px 12px 6px 6px;border-radius:12px;border:1px solid var(--line);background:var(--paper);color:var(--ink);font-weight:600;cursor:pointer}
 .skin span{width:28px;height:28px;border-radius:9px;background:radial-gradient(circle at 30% 30%,var(--s1),transparent 60%),radial-gradient(circle at 75% 75%,var(--s2),transparent 60%),var(--sb);box-shadow:inset 0 0 0 1px rgba(127,127,127,.25)}
 .skin.on{border-color:var(--acc);box-shadow:0 0 0 2px color-mix(in srgb,var(--acc) 35%,transparent)}
+
+/* greeting icon on Today (sun by day, moon at night) */
+.hi-ic{width:1.05em;height:1.05em;vertical-align:-.14em;margin-left:.28em;overflow:visible}
+.hi-sun .rays{stroke:#ffb13d;stroke-width:4;stroke-linecap:round;transform-origin:32px 32px;animation:hi-spin 18s linear infinite}
+.hi-sun circle{filter:drop-shadow(0 0 6px rgba(255,180,60,.55))}
+.hi-sun.late .rays{stroke:#ff8a3c}
+.hi-moon path{filter:drop-shadow(0 0 6px rgba(150,165,255,.5))}
+.hi-moon .stars circle{animation:hi-twinkle 2.6s ease-in-out infinite}
+.hi-moon .stars circle:nth-child(2){animation-delay:.8s}.hi-moon .stars circle:nth-child(3){animation-delay:1.6s}
+@keyframes hi-spin{to{transform:rotate(360deg)}}
+@keyframes hi-twinkle{50%{opacity:.25}}
+@media (prefers-reduced-motion:reduce){.hi-sun .rays,.hi-moon .stars circle{animation:none}}
