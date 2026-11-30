@@ -2,7 +2,7 @@
 
 An interactive digital diary for your daily routine, in English, Portuguese and Czech. It keeps plans, routines, expenses, menus, lists and notes in one place, and you can share any of them with the people you choose.
 
-Yliop runs on Windows and macOS (Electron). All data is saved on the computer first, so it works offline. If you set up a free Supabase project, people can create accounts and share items with each other.
+Yliop runs on Windows (Electron). All data is saved on the computer first, so it works offline. If you set up a free Supabase project, people can create accounts and share items with each other.
 
 ## What's inside
 
@@ -70,16 +70,16 @@ Note: while the Google app is in *Testing*, Google asks people to connect again 
 
 ## Download, install and updates
 
-- **Download:** github.com/Raidex81/daybook/releases/latest. Windows: `Yliop-Setup-x.y.z.exe`. Mac: the `.dmg` for your Mac (`arm64` = Apple Silicon, `x64` = Intel).
-- The builds are unsigned. On **Windows**, SmartScreen shows a warning the first time: click "More info › Run anyway". On **macOS**, right-click Yliop › Open the first time.
-- **Updates:** Windows updates itself (Restart and update). On Mac, the app tells you when a new version is out and links to the download.
+- **Download:** github.com/Raidex81/daybook/releases/latest.: `Yliop-Setup-x.y.z.exe`.
+- The builds are unsigned. On **Windows**, SmartScreen shows a warning the first time: click "More info › Run anyway".
+- **Updates:** Yliop updates itself; the new version installs when you close it.
 - To publish a new version, see **RELEASE.md**.
 
 To build an installer locally without publishing it: `npm.cmd run dist:win`.
 
 ## Data and backups
 
-- Your diary is saved in `%APPDATA%\Yliop\daybook-data.json` (Windows) or `~/Library/Application Support/Yliop/` (Mac).
+- Your diary is saved in `%APPDATA%\Yliop\daybook-data.json` (Windows).
 - The last 14 days are backed up automatically in the `backups` folder next to it.
 - **Settings › Save a copy** writes the whole diary to one file. **Open a copy** merges it back in.
 - The sign-in token is encrypted with the system keychain (Electron `safeStorage`).
@@ -98,7 +98,7 @@ src/js/views-*.js       the sections
 src/js/stickers.js      sticker pack (SVG → transparent PNG)
 supabase/migrations     database tables, rules and functions
 templates/              Excel / Google Sheets workbooks (en, pt, cs)
-.github/workflows       release build for Windows + macOS (on version tags)
+.github/workflows       release build for Windows (on version tags)
 tools/make_workbook.py  regenerates the workbooks
 ```
 

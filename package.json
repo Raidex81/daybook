@@ -10,7 +10,6 @@
     "start": "electron .",
     "dist": "electron-builder --publish never",
     "dist:win": "electron-builder --win --publish never",
-    "dist:mac": "electron-builder --mac --publish never",
     "release": "electron-builder --win --publish always"
   },
   "devDependencies": {
@@ -46,20 +45,6 @@
       "createDesktopShortcut": true,
       "artifactName": "Yliop-Setup-${version}.${ext}",
       "shortcutName": "Yliop"
-    },
-    "mac": {
-      "target": [
-        {
-          "target": "dmg",
-          "arch": [
-            "x64",
-            "arm64"
-          ]
-        }
-      ],
-      "icon": "build/icon.png",
-      "category": "public.app-category.productivity",
-      "artifactName": "Yliop-${version}-${arch}.${ext}"
     },
     "publish": [
       {

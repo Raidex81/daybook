@@ -1,7 +1,7 @@
 # Releasing a new Yliop version
 
 Yliop lives at **github.com/Raidex81/daybook**. It's a separate repository from Riftgate.
-Releases are built on GitHub (first Windows, then macOS) by `.github/workflows/release.yml`.
+Releases are built on GitHub (Windows only) by `.github/workflows/release.yml`.
 
 ## The easy way
 
@@ -23,9 +23,8 @@ Double-click these files in `C:\Yliop\scripts`:
    git push
    git push origin v1.0.1
    ```
-4. Wait about 10 minutes. GitHub › **Actions** › **Release** builds both installers and publishes them to **Releases**:
+4. Wait about 10 minutes. GitHub › **Actions** › **Release** builds the installer and publishes them to **Releases**:
    - `Yliop-Setup-1.0.1.exe` and `latest.yml`. Windows needs both for automatic updates.
-   - `Yliop-1.0.1-x64.dmg` and `Yliop-1.0.1-arm64.dmg`. These are for Mac (Intel and Apple Silicon).
 
 The tag must match the version in `package.json` (`v` + version).
 
@@ -34,7 +33,6 @@ The tag must match the version in `package.json` (`v` + version).
 ## What users see
 
 - **Windows:** Yliop checks for updates when it starts and every 6 hours. It downloads in the background and shows **"Yliop 1.0.1 is ready. It installs by itself when you close Yliop."** with a **Restart and update** button. Either way the installer runs silently (no setup window to click through) and Yliop opens again on the new version. Versions before 1.4.1 opened the setup window when the button was clicked; closing the app instead installs silently.
-- **macOS:** the builds are unsigned, so the Mac can't update itself. Yliop shows **"Yliop 1.0.1 is available — Download"**, which opens the release page so they can download the new `.dmg` and drag it into Applications.
 - **Settings › Updates** shows the version and has a **Check for updates** button.
 
 ## If the database changes
