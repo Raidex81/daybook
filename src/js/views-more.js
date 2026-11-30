@@ -431,7 +431,7 @@ V.settings = {
     el.querySelector('[data-setup]').onclick = () => { save({ setupDone: false }); };
     bindGcal(el);
     const as = el.querySelector('#s-autostart');
-    if (window.daybook.autoStart) { window.daybook.autoStart.get().then(on => { as.checked = !!on; }).catch(() => { as.disabled = true; }); as.onchange = () => window.daybook.autoStart.set(as.checked); } else as.disabled = true;
+    if (window.daybook.autoStart) { window.daybook.autoStart.get().then(on => { as.checked = !!on; }).catch(() => { as.disabled = true; }); as.onchange = () => { Store.setSettings({ autoStartSet: true }); window.daybook.autoStart.set(as.checked); }; } else as.disabled = true;
     el.querySelector('[data-upd-check]').onclick = () => { const p = el.querySelector('#upd-text'); p.textContent = t('Checking…'); Updates.check().then(() => { const q = el.querySelector('#upd-text'); if (q) q.textContent = updText(); }); };
     const ug = el.querySelector('[data-upd-go]'); if (ug) ug.onclick = () => window.daybook.installUpdate();
     window.daybook.info().then(i => { const v = el.querySelector('#ver'); if (v) v.textContent = 'Yliop ' + i.version; }).catch(() => {});

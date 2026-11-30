@@ -113,7 +113,7 @@ window.Bills = (() => {
           if (ex) Object.assign(ex, patch); else d.bills.push(Object.assign({ id: U.uid(), start: Q.monthKey(), paid: {} }, patch));
         });
         U.closeModal();
-        if (!bill) window.daybook.autoStart && window.daybook.autoStart.get().then(on => { if (!on) { window.daybook.autoStart.set(true); U.toast(t('Yliop now opens when the computer starts, so it can remind you.')); } }).catch(() => {});
+        if (!bill) window.daybook.autoStart && window.daybook.autoStart.get().then(on => { if (!on && !Store.settings().autoStartSet) { Store.setSettings({ autoStartSet: true }); window.daybook.autoStart.set(true); U.toast(t('Yliop now opens when the computer starts, so it can remind you.')); } }).catch(() => {});
       };
     });
   }
@@ -163,10 +163,18 @@ window.Bills = (() => {
     }
     if (changedAny) Store.setSettings({ billNotified: sent });
   }
+  // The first time this computer sees monthly payments (also ones added on another computer),
+  // make Yliop open with Windows so the reminders arrive. Once only: the person can switch it off.
+  function ensureAutoStart() {
+    const s = Store.settings();
+    if (s.autoStartSet || !due().length && !Q.wallets().some(w => (w.data.bills || []).length) || !window.daybook.autoStart) return;
+    Store.setSettings({ autoStartSet: true });
+    window.daybook.autoStart.set(true).catch(() => {});
+  }
   function start() {
-    setTimeout(notify, 20000); // after the first cloud sync
-    setInterval(notify, 30 * 60 * 1000);
+    setTimeout(() => { ensureAutoStart(); notify(); }, 20000); // after the first cloud sync
+    setInterval(() => { ensureAutoStart(); notify(); }, 30 * 60 * 1000);
   }
 
-  return { dueDate, openCycles, next, due, markPaid, card, todayCard, bind, notify, start, editModal };
+  return { dueDate, openCycles, next, due, markPaid, card, todayCard, bind, notify, start, editModal, ensureAutoStart };
 })();
