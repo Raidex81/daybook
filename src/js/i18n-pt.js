@@ -592,7 +592,10 @@ I18N.dict.pt = {
   "hours": "horas",
   "in {x}": "em {x}",
   "Widget theme": "Tema do widget",
-  "Next up": "Próximo"
+  "Next up": "Próximo",
+  "Style": "Estilo",
+  "Classic": "Clássico",
+  "The style sets the colours. Choose Classic to pick your own colour and light or dark.": "O estilo define as cores. Escolhe Clássico para escolheres a tua cor e o modo claro ou escuro."
 };
 
 I18N.content.pt = {

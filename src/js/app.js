@@ -9,12 +9,14 @@
 
   function applyLook() {
     const s = Store.settings();
-    const dark = s.theme === 'dark' || (s.theme === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
+    const skin = D.SKINS.find(x => x[0] === s.skin && x[0] !== 'classic');
+    const dark = skin ? skin[5] : (s.theme === 'dark' || (s.theme === 'system' && matchMedia('(prefers-color-scheme: dark)').matches));
     document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+    if (skin) document.documentElement.dataset.skin = skin[0]; else delete document.documentElement.dataset.skin;
     document.documentElement.dataset.mode = s.mode === 'pen' ? 'pen' : 'keyboard';
     document.documentElement.dataset.size = s.size || 'normal';
     document.documentElement.lang = I18N.lang;
-    const a = s.accent || '#2f6fed';
+    const a = skin ? skin[2] : (s.accent || '#2f6fed');
     const n = parseInt(a.slice(1), 16), lum = (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255;
     document.documentElement.style.setProperty('--acc', a);
     document.documentElement.style.setProperty('--acc-ink', lum > 0.68 ? '#23263a' : '#ffffff');

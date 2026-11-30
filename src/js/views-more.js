@@ -401,10 +401,11 @@ V.settings = {
         <div class="choice-grid">${D.SECTIONS.filter(x => !x.fixed).map(x => `<label class="choice"><input type="checkbox" data-sec="${x.id}" ${s.sections[x.id] !== false ? 'checked' : ''}>${esc(t(x.label))}</label>`).join('')}</div></div>
     </div><div class="stack">
       <div class="card"><h2>${esc(t('Look and feel'))}</h2>
+        <label class="f">${esc(t('Style'))}</label><div class="skins">${D.SKINS.map(([id, name, a1, a2, bg]) => `<button class="skin ${(s.skin || 'classic') === id ? 'on' : ''}" data-skin="${id}" style="--s1:${a1};--s2:${a2};--sb:${bg}"><span></span>${esc(id === 'classic' ? t('Classic') : name)}</button>`).join('')}</div>
         <label class="f">${esc(t('Text size'))}</label><div class="seg" style="margin:6px 0 14px">${[['normal', t('Normal')], ['large', t('Large')], ['xlarge', t('Extra large')]].map(([k, l]) => `<button class="${(s.size || 'normal') === k ? 'on' : ''}" data-size="${k}">${esc(l)}</button>`).join('')}</div>
         <label class="f">${esc(t('How you write'))}</label><div class="seg" style="margin:6px 0 14px"><button class="${s.mode === 'keyboard' ? 'on' : ''}" data-mode="keyboard">${icon('type')} ${esc(t('Keyboard'))}</button><button class="${s.mode === 'pen' ? 'on' : ''}" data-mode="pen">${icon('pen')} ${esc(t('Pen / touch'))}</button></div>
-        <label class="f">${esc(t('Colour'))}</label><div class="row" style="margin:6px 0 14px">${D.COLORS.map(c => `<button class="swatch ${s.accent === c ? 'on' : ''}" style="background:${c}" data-acc="${c}" aria-label="${c}"></button>`).join('')}</div>
-        <label class="f">${esc(t('Theme'))}</label><div class="seg" style="margin-top:6px">${[['light', t('Light')], ['dark', t('Dark')], ['system', t('Same as computer')]].map(([k, l]) => `<button class="${s.theme === k ? 'on' : ''}" data-theme="${k}">${esc(l)}</button>`).join('')}</div></div>
+        ${s.skin && s.skin !== 'classic' ? `<p class="small muted">${esc(t('The style sets the colours. Choose Classic to pick your own colour and light or dark.'))}</p>` : `<label class="f">${esc(t('Colour'))}</label><div class="row" style="margin:6px 0 14px">${D.COLORS.map(c => `<button class="swatch ${s.accent === c ? 'on' : ''}" style="background:${c}" data-acc="${c}" aria-label="${c}"></button>`).join('')}</div>
+        <label class="f">${esc(t('Theme'))}</label><div class="seg" style="margin-top:6px">${[['light', t('Light')], ['dark', t('Dark')], ['system', t('Same as computer')]].map(([k, l]) => `<button class="${s.theme === k ? 'on' : ''}" data-theme="${k}">${esc(l)}</button>`).join('')}</div>`}</div>
       <div class="card"><h2>${esc(t('Save a copy'))}</h2><p class="small muted">${esc(t('Yliop saves as you type and keeps a daily backup of the last 14 days. You can also save your whole diary to a file and open it on another computer.'))}</p>
         <div class="row"><button class="btn" data-export>${icon('down')}${esc(t('Save a copy'))}</button><button class="btn" data-import>${esc(t('Open a copy'))}</button><button class="btn ghost" data-backups>${esc(t('Automatic backups'))}</button></div></div>
       <div class="card" id="gcal-card"><h2>${icon('calendar')} Google Calendar</h2>${gcalCard()}</div>
@@ -429,6 +430,8 @@ V.settings = {
     el.querySelectorAll('[data-acc]').forEach(b => b.onclick = () => save({ accent: b.dataset.acc }));
     el.querySelectorAll('[data-size]').forEach(b => b.onclick = () => save({ size: b.dataset.size }));
     el.querySelectorAll('[data-theme]').forEach(b => b.onclick = () => save({ theme: b.dataset.theme }));
+    // A style also dresses the desktop widget the same way (it can still be changed there).
+    el.querySelectorAll('[data-skin]').forEach(b => b.onclick = () => { const id = b.dataset.skin; save(Object.assign({ skin: id }, id !== 'classic' && WidgetFeed.THEMES.some(x => x[0] === id) ? { widgetTheme: id } : {})); WidgetFeed.push(); });
     el.querySelector('[data-export]').onclick = async () => { const p = await window.daybook.saveFile({ name: `Yliop ${U.iso()}.json`, data: Store.exportAll() }); if (p) U.toast(t('Saved')); };
     el.querySelector('[data-import]').onclick = async () => { try { const o = await window.daybook.openJson(); if (o) { Store.importAll(o); U.toast(t('Copy opened and merged into your diary')); } } catch (err) { U.toast(err.message); } };
     el.querySelector('[data-backups]').onclick = () => window.daybook.openBackups();

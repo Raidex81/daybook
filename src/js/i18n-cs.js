@@ -598,7 +598,10 @@ I18N.dict.cs = {
   "hours": "hodin",
   "in {x}": "za {x}",
   "Widget theme": "Motiv widgetu",
-  "Next up": "Nejbližší"
+  "Next up": "Nejbližší",
+  "Style": "Styl",
+  "Classic": "Klasický",
+  "The style sets the colours. Choose Classic to pick your own colour and light or dark.": "Styl určuje barvy. Zvol Klasický, pokud chceš vlastní barvu a světlý nebo tmavý režim."
 };
 
 I18N.content.cs = {

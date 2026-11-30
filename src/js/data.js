@@ -21,6 +21,10 @@ window.D = {
   COLORS: ['#2f6fed', '#0f9d8a', '#2e9e5b', '#e8930c', '#e5534b', '#7c5ce6', '#d6458f', '#475569'],
   // Common currencies first; every other world currency follows (see currencyOptions in views-more.js).
   CURRENCIES: ['EUR', 'CZK', 'USD', 'GBP', 'BRL', 'CHF', 'PLN', 'HUF', 'RON', 'SEK', 'NOK', 'DKK', 'CAD', 'AUD', 'JPY', 'AOA', 'MZN', 'CVE', 'MXN', 'INR'],
+  // App styles: [id, name, main colour, second colour, background, dark?]. 'classic' = the paper look.
+  SKINS: [['classic', 'Classic', '#2f6fed', '#e8930c', '#f3f5f9', false], ['neon', 'Neon', '#22e4ff', '#b44dff', '#070b1a', true], ['aurora', 'Aurora', '#3dffc5', '#8a5cff', '#04121a', true],
+    ['synthwave', 'Synthwave', '#ff3cac', '#2b86ff', '#12001f', true], ['solar', 'Solar', '#ffb347', '#ff4f6d', '#140a05', true], ['matrix', 'Matrix', '#00ff88', '#00b85c', '#010603', true],
+    ['frost', 'Frost', '#2f6fed', '#7c5ce6', '#e9f0ff', false], ['graphite', 'Graphite', '#e6e6ea', '#8d8d98', '#0b0b0d', true]],
   CATEGORIES: ['Groceries', 'Home', 'Bills', 'Transport', 'Health', 'Kids & school', 'Eating out', 'Leisure', 'Clothes', 'Gifts', 'Other'],
   INCOME_CATS: ['Salary', 'Extra', 'Refund', 'Other income'],
 

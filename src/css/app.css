@@ -415,3 +415,42 @@ kbd{font:12px var(--ui);border:1px solid var(--line);border-bottom-width:2px;bor
 .wtheme{display:flex;align-items:center;gap:8px;padding:6px 12px 6px 6px;border-radius:12px;border:1px solid var(--line);background:var(--paper);color:var(--ink);font-weight:600;cursor:pointer}
 .wtheme span{width:28px;height:28px;border-radius:9px;background:radial-gradient(circle at 30% 30%,var(--a1),transparent 60%),radial-gradient(circle at 75% 75%,var(--a2),transparent 60%),var(--bg);box-shadow:inset 0 0 0 1px rgba(255,255,255,.15)}
 .wtheme.on{border-color:var(--acc);box-shadow:0 0 0 2px color-mix(in srgb,var(--acc) 35%,transparent)}
+
+/* ---------- Styles (Settings › Look and feel › Style) ----------
+   A style sets the whole palette on top of light/dark: deep backgrounds, glass cards,
+   gradient accents with a soft glow. --a2 is the style's second colour. */
+:root[data-skin=neon]{--bg:#070b1a;--paper:#0f1630;--paper2:#18213f;--ink:#e9f1ff;--ink2:#9aa6c6;--line:#24305a;--a2:#b44dff;--glowc:#22e4ff}
+:root[data-skin=aurora]{--bg:#04121a;--paper:#0b1f29;--paper2:#122c38;--ink:#eafffb;--ink2:#97b9bb;--line:#1d4050;--a2:#8a5cff;--glowc:#3dffc5}
+:root[data-skin=synthwave]{--bg:#12001f;--paper:#1f0733;--paper2:#2b0d45;--ink:#ffe9ff;--ink2:#c09ad2;--line:#40175c;--a2:#2b86ff;--glowc:#ff3cac}
+:root[data-skin=solar]{--bg:#140a05;--paper:#21120b;--paper2:#2d1a10;--ink:#fff3e6;--ink2:#c4a58a;--line:#43281a;--a2:#ff4f6d;--glowc:#ffb347}
+:root[data-skin=matrix]{--bg:#010603;--paper:#04110a;--paper2:#071a10;--ink:#c9ffd9;--ink2:#6fae84;--line:#0f3a22;--a2:#00b85c;--glowc:#00ff88;--ui:"Cascadia Mono","Cascadia Code",Consolas,monospace}
+:root[data-skin=graphite]{--bg:#0b0b0d;--paper:#151518;--paper2:#1e1e23;--ink:#f2f2f4;--ink2:#a0a0aa;--line:#2b2b32;--a2:#8d8d98;--glowc:#ffffff}
+:root[data-skin=frost]{--bg:#e9f0ff;--paper:rgba(255,255,255,.82);--paper2:#eef3ff;--ink:#0f1a33;--ink2:#56658a;--line:#d3ddf5;--a2:#7c5ce6;--glowc:#2f6fed}
+:root[data-skin]:not([data-skin=frost]){--shadow:0 1px 2px rgba(0,0,0,.4),0 14px 30px -16px rgba(0,0,0,.8)}
+:root[data-skin] body{background:
+  radial-gradient(900px 600px at 0% 0%,color-mix(in srgb,var(--acc) 14%,transparent),transparent 60%),
+  radial-gradient(900px 700px at 100% 100%,color-mix(in srgb,var(--a2) 16%,transparent),transparent 60%),
+  var(--bg) fixed}
+:root[data-skin] .main{background-image:linear-gradient(color-mix(in srgb,var(--line) 45%,transparent) 1px,transparent 1px),linear-gradient(90deg,color-mix(in srgb,var(--line) 45%,transparent) 1px,transparent 1px);background-size:28px 28px;background-attachment:local}
+:root[data-skin] .side{background:color-mix(in srgb,var(--paper) 80%,transparent);backdrop-filter:blur(10px);border-right-color:var(--line)}
+:root[data-skin] .card,:root[data-skin] .tb,:root[data-skin] .btn:not(.pri):not(.danger){background:color-mix(in srgb,var(--paper) 86%,transparent);backdrop-filter:blur(8px)}
+:root[data-skin] .card{border-color:color-mix(in srgb,var(--glowc) 16%,var(--line))}
+:root[data-skin] .card:hover{border-color:color-mix(in srgb,var(--glowc) 32%,var(--line))}
+:root[data-skin] .btn.pri{background:linear-gradient(135deg,var(--acc),var(--a2));border-color:transparent;box-shadow:0 6px 18px -8px var(--glowc)}
+:root[data-skin] .nav a.on{background:linear-gradient(135deg,var(--c,var(--acc)),color-mix(in srgb,var(--c,var(--acc)) 45%,var(--a2)));box-shadow:0 0 18px -4px color-mix(in srgb,var(--c,var(--acc)) 70%,transparent)}
+:root[data-skin] .tb.on{box-shadow:0 0 16px -6px var(--c,var(--acc))}
+:root[data-skin] .i,:root[data-skin] input.i,:root[data-skin] select.i,:root[data-skin] textarea.i{background:color-mix(in srgb,var(--paper2) 80%,transparent);border-color:var(--line)}
+:root[data-skin] h1,:root[data-skin] #page-title{text-shadow:0 0 22px color-mix(in srgb,var(--glowc) 35%,transparent)}
+:root[data-skin] .tile{--tbg:color-mix(in srgb,var(--tc) 14%,var(--paper));border-color:color-mix(in srgb,var(--tc) 25%,transparent)}
+:root[data-skin] .tile-ic{background:var(--paper2)}
+:root[data-skin] .quote-card{background:color-mix(in srgb,var(--a2) 18%,var(--paper));color:var(--ink)}
+:root[data-skin] .motto{background:linear-gradient(135deg,color-mix(in srgb,var(--acc) 18%,var(--paper)),color-mix(in srgb,var(--a2) 18%,var(--paper)));border-color:var(--line)}
+:root[data-skin] .motto p{color:var(--ink)}
+:root[data-skin=frost] .btn.pri{box-shadow:0 6px 16px -8px rgba(47,111,237,.6)}
+:root[data-skin=frost] h1,:root[data-skin=frost] #page-title{text-shadow:none}
+:root[data-skin=matrix] .card h2,:root[data-skin=matrix] .card h3,:root[data-skin=matrix] #page-title{letter-spacing:.02em}
+
+.skins{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 14px}
+.skin{display:flex;align-items:center;gap:8px;padding:6px 12px 6px 6px;border-radius:12px;border:1px solid var(--line);background:var(--paper);color:var(--ink);font-weight:600;cursor:pointer}
+.skin span{width:28px;height:28px;border-radius:9px;background:radial-gradient(circle at 30% 30%,var(--s1),transparent 60%),radial-gradient(circle at 75% 75%,var(--s2),transparent 60%),var(--sb);box-shadow:inset 0 0 0 1px rgba(127,127,127,.25)}
+.skin.on{border-color:var(--acc);box-shadow:0 0 0 2px color-mix(in srgb,var(--acc) 35%,transparent)}
