@@ -526,7 +526,16 @@ I18N.dict.cs = {
   "{x} left of {b}": "Zbývá {x} z {b}",
   "{x} over the budget of {b}": "O {x} přes rozpočet {b}",
   "“{l}” added to your checklists": "„{l}“ přidán do tvých kontrolních seznamů",
-  "“{x}” deleted": "„{x}“ smazáno"
+  "“{x}” deleted": "„{x}“ smazáno",
+  "Attachments": "Přílohy",
+  "Add file": "Přidat soubor",
+  "Open {n}": "Otevřít {n}",
+  "Not added (too big or not allowed): {n}": "Nepřidáno (příliš velké nebo nepovolené): {n}",
+  "This file is only on the computer where it was added.": "Tento soubor je jen v počítači, kde byl přidán.",
+  "Could not open the file.": "Soubor se nepodařilo otevřít.",
+  "Files from Google Calendar open in your web browser. Files you add here also go to Google Calendar.": "Soubory z Google Kalendáře se otevřou v prohlížeči. Soubory, které přidáš tady, se pošlou i do Google Kalendáře.",
+  "To send attachments to Google Calendar, connect again once.": "Aby se přílohy posílaly do Google Kalendáře, připoj se ještě jednou.",
+  "Connect again": "Připojit znovu"
 };
 
 I18N.content.cs = {

@@ -12,6 +12,7 @@ const { pathToFileURL } = require('url');
 const DATA_FILE = () => path.join(app.getPath('userData'), 'daybook-data.json');
 const SESSION_FILE = () => path.join(app.getPath('userData'), 'session.bin');
 const BACKUP_DIR = () => path.join(app.getPath('userData'), 'backups');
+const ATT_DIR = () => path.join(app.getPath('userData'), 'attachments');
 const INDEX = path.join(__dirname, 'src', 'index.html');
 
 // The app was first published as "Daybook". Keep using that data folder so nobody loses their diary
@@ -281,3 +282,45 @@ handle('gcal:list', (_e, calId, timeMin, timeMax) => google.listEvents(calId, ti
 handle('gcal:insert', (_e, calId, ev) => google.insertEvent(calId, ev));
 handle('gcal:patch', (_e, calId, id, ev) => google.patchEvent(calId, id, ev));
 handle('gcal:delete', (_e, calId, id) => google.deleteEvent(calId, id));
+handle('gcal:upload', (_e, rel, name, mime) => { const f = attPath(rel); if (!f || !fs.existsSync(f)) throw new Error('File not found.'); return google.uploadFile(f, cleanName(name), String(mime || '')); });
+
+// ---------- Attachments on plans ----------
+// Files the person adds are copied into Yliop's own folder, so moving or deleting the original
+// does not break the plan. Plans only keep the relative name ("<id>-<file name>").
+const MAX_ATT = 25 * 1024 * 1024;
+const MIME = { pdf: 'application/pdf', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', heic: 'image/heic', txt: 'text/plain', csv: 'text/csv',
+  doc: 'application/msword', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', xls: 'application/vnd.ms-excel', xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  ppt: 'application/vnd.ms-powerpoint', pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation', odt: 'application/vnd.oasis.opendocument.text', ods: 'application/vnd.oasis.opendocument.spreadsheet', zip: 'application/zip' };
+// Never keep or open programs or scripts as attachments.
+const BLOCKED_EXT = /\.(exe|msi|bat|cmd|com|scr|ps1|vbs|js|jse|wsf|lnk|reg|dll|app|sh|command|pkg|dmg|jar|hta|cpl)$/i;
+function attPath(rel) {
+  const name = String(rel || '');
+  if (!/^[a-z0-9]{6,20}-[^\\/]+$/i.test(name) || name.includes('..')) return null;
+  const f = path.join(ATT_DIR(), name);
+  return path.dirname(f) === ATT_DIR() ? f : null;
+}
+handle('att:pick', async () => {
+  const res = await dialog.showOpenDialog(win, { title: 'Add files', properties: ['openFile', 'multiSelections'] });
+  if (res.canceled) return { files: [], skipped: [] };
+  fs.mkdirSync(ATT_DIR(), { recursive: true });
+  const files = [], skipped = [];
+  for (const src of res.filePaths.slice(0, 10)) {
+    const name = cleanName(path.basename(src));
+    let size = 0; try { size = fs.statSync(src).size; } catch { skipped.push(name); continue; }
+    if (BLOCKED_EXT.test(name) || size > MAX_ATT) { skipped.push(name); continue; }
+    const id = require('crypto').randomBytes(6).toString('hex');
+    const rel = `${id}-${name}`;
+    fs.copyFileSync(src, path.join(ATT_DIR(), rel));
+    const ext = (name.split('.').pop() || '').toLowerCase();
+    files.push({ id, name, size, mime: MIME[ext] || '', local: rel });
+  }
+  return { files, skipped };
+});
+handle('att:open', async (_e, rel) => {
+  const f = attPath(rel);
+  if (!f || !fs.existsSync(f) || BLOCKED_EXT.test(f)) return false;
+  const err = await shell.openPath(f);
+  return !err;
+});
+handle('att:remove', (_e, rel) => { const f = attPath(rel); if (f) { try { fs.unlinkSync(f); } catch {} } return true; });
+handle('att:has', (_e, rel) => { const f = attPath(rel); return !!(f && fs.existsSync(f)); });

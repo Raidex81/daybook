@@ -520,7 +520,16 @@ I18N.dict.pt = {
   "{x} left of {b}": "Restam {x} de {b}",
   "{x} over the budget of {b}": "{x} acima do orçamento de {b}",
   "“{l}” added to your checklists": "“{l}” juntada às tuas checklists",
-  "“{x}” deleted": "“{x}” apagado"
+  "“{x}” deleted": "“{x}” apagado",
+  "Attachments": "Anexos",
+  "Add file": "Adicionar ficheiro",
+  "Open {n}": "Abrir {n}",
+  "Not added (too big or not allowed): {n}": "Não adicionado (muito grande ou não permitido): {n}",
+  "This file is only on the computer where it was added.": "Este ficheiro só está no computador onde foi adicionado.",
+  "Could not open the file.": "Não foi possível abrir o ficheiro.",
+  "Files from Google Calendar open in your web browser. Files you add here also go to Google Calendar.": "Os ficheiros do Google Calendar abrem no navegador. Os que adicionas aqui também vão para o Google Calendar.",
+  "To send attachments to Google Calendar, connect again once.": "Para enviar anexos para o Google Calendar, volta a ligar uma vez.",
+  "Connect again": "Voltar a ligar"
 };
 
 I18N.content.pt = {

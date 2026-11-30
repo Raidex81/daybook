@@ -25,7 +25,8 @@ contextBridge.exposeInMainWorld('daybook', {
   gcal: {
     status: call('gcal:status'), connect: call('gcal:connect'), disconnect: call('gcal:disconnect'),
     calendars: call('gcal:calendars'), list: call('gcal:list'), insert: call('gcal:insert'),
-    patch: call('gcal:patch'), remove: call('gcal:delete')
+    patch: call('gcal:patch'), remove: call('gcal:delete'), upload: call('gcal:upload')
   },
+  files: { pick: call('att:pick'), open: call('att:open'), remove: call('att:remove'), has: call('att:has') },
   onUpdate: (cb) => { const fn = (_e, s) => cb(s); ipcRenderer.on('update:status', fn); return () => ipcRenderer.removeListener('update:status', fn); }
 });

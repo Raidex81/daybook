@@ -442,6 +442,7 @@ function gcalCard() {
     <label class="f">${esc(t('Calendar'))}<select class="i" id="gc-cal"><option value="${esc(o.calendar)}">${esc(o.calendar === 'primary' ? t('Main calendar') : o.calendar)}</option></select></label>
     <label class="choice" style="margin-top:10px"><input type="checkbox" id="gc-push" ${o.push ? 'checked' : ''}>${esc(t('Send my Yliop plans to Google Calendar'))}</label>
     <label class="choice" style="margin-top:8px"><input type="checkbox" id="gc-pull" ${o.pull ? 'checked' : ''}>${esc(t('Bring Google Calendar events into Yliop'))}</label>
+    ${g.files ? '' : `<p class="small">${esc(t('To send attachments to Google Calendar, connect again once.'))} <button class="btn ghost" data-gc-connect>${esc(t('Connect again'))}</button></p>`}
     <p class="small muted" id="gc-msg" role="status">${esc(GCal.lastError() ? t('Sync problem: {e}', { e: GCal.lastError() }) : GCal.busy() ? t('Syncing…') : GCal.lastSync() ? t('Last synced at {t}', { t: GCal.lastSync() }) : '')}</p>
     <div class="row"><button class="btn" data-gc-sync>${U.icon('sync')}${esc(t('Sync now'))}</button><button class="btn ghost danger" data-gc-off>${esc(t('Disconnect'))}</button></div>`;
 }

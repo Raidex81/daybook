@@ -56,11 +56,13 @@ The anon key is meant to be public. It is safe to build into the installer becau
 
 Settings › Google Calendar › **Connect**. Yliop plans go to the chosen Google calendar, and Google events come into Yliop (from 2 months back to a year ahead). Changes are copied both ways every few minutes.
 
+**Attachments.** A plan can carry files (Edit plan › Attachments › Add file). Yliop keeps its own copy, so the original can be moved or deleted. When Google Calendar is connected, the file is also uploaded to the person's Google Drive and attached to the event; files attached in Google Calendar show up in Yliop and open in the web browser. Programs and scripts (.exe, .bat, .js…) and files over 25 MB are refused. Yliop only sees the Drive files it uploaded itself (`drive.file` permission). People who connected before version 1.4.0 see "Connect again" once in Settings, to give that permission.
+
 One-time setup by the app owner, in Google Cloud Console (console.cloud.google.com):
 1. Create a project named **Yliop**.
-2. **APIs & Services › Library**: enable **Google Calendar API**.
+2. **APIs & Services › Library**: enable **Google Calendar API** and **Google Drive API** (for attachments).
 3. **Google Auth Platform › Branding**: app name Yliop, your support email. **Audience**: External. While the app is in *Testing*, add every person who will connect under **Test users** (up to 100).
-4. **Data Access › Add scopes**: `.../auth/calendar.events` and `.../auth/calendar.calendarlist.readonly`.
+4. **Data Access › Add scopes**: `.../auth/calendar.events`, `.../auth/calendar.calendarlist.readonly` and `.../auth/drive.file`.
 5. **Clients › Create client › Desktop app**. Copy the client ID and secret.
 6. Running from source: copy `google.config.example.json` to `google.config.json` and paste them in. Releases: add them on GitHub under **Settings › Secrets and variables › Actions** as `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`. The release build puts them in the app. They are kept out of the repository on purpose.
 

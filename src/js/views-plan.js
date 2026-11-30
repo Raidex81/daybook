@@ -74,6 +74,27 @@ window.Q = {
   monthKey: (d = new Date()) => U.iso(d).slice(0, 7)
 };
 
+// ---------- attachments ----------
+// A file is either a copy on this computer (local), a Google Drive link (url), or both.
+window.Files = {
+  async open(f) {
+    if (!f) return;
+    if (f.local && await window.daybook.files.open(f.local)) return;
+    if (f.url) { window.daybook.openExternal(f.url); return; }
+    U.toast(t(f.local ? 'This file is only on the computer where it was added.' : 'Could not open the file.'));
+  },
+  chips(files, attr) {
+    const { esc } = U;
+    return (files || []).map((f, i) => `<button type="button" class="chip file" ${attr}="${i}" title="${esc(t('Open {n}', { n: f.name }))}">${U.icon('clip')}<span>${esc(f.name)}</span></button>`).join('');
+  },
+  // Deletes our copy only when no other plan still uses it (repeating plans share files).
+  forget(f, exceptId) {
+    if (!f || !f.local) return;
+    const used = Store.all('plan').some(p => p.id !== exceptId && (p.data.files || []).some(x => x.local === f.local));
+    if (!used) window.daybook.files.remove(f.local);
+  }
+};
+
 // ---------- plan editor ----------
 window.editPlan = function editPlan(plan, presetDate) {
   const esc = U.esc;
@@ -90,14 +111,37 @@ window.editPlan = function editPlan(plan, presetDate) {
       ${plan ? '' : `<label class="f">${esc(t('Repeat'))}<select class="i" name="repeat"><option value="0">${esc(t('Does not repeat'))}</option><option value="w4">${esc(t('Every week, 4 times'))}</option><option value="w12">${esc(t('Every week, 12 times'))}</option><option value="m6">${esc(t('Every month, 6 times'))}</option><option value="m12">${esc(t('Every month, 12 times'))}</option></select></label>`}
       <label class="f">${esc(t('Colour'))}${UI.swatches(p.color)}</label>
       <label class="f">${esc(t('Notes'))}<textarea class="i" name="note" maxlength="4000">${esc(p.note)}</textarea></label>
+      <div class="f"><span>${esc(t('Attachments'))}</span><div class="chips" id="pf-files"></div>
+        <div class="row"><button type="button" class="btn" data-add-file>${U.icon('clip')}${esc(t('Add file'))}</button></div>
+        ${GCal.status().connected ? `<p class="small muted">${esc(t('Files from Google Calendar open in your web browser. Files you add here also go to Google Calendar.'))}</p>` : ''}</div>
       <div class="row end"><button type="button" class="btn" data-x>${esc(t('Cancel'))}</button><button class="btn pri">${esc(t('Save'))}</button></div>
     </form>`, (c) => {
     UI.bindSwatches(c);
+    const files = (p.files || []).map(x => Object.assign({}, x)), added = [], dropped = [];
+    let saved = false;
+    const drawFiles = () => {
+      const box = c.querySelector('#pf-files');
+      box.innerHTML = files.map((x, i) => `<span class="chip file-edit"><button type="button" class="flink" data-open="${i}">${U.icon('clip')}<span>${esc(x.name)}</span></button><button type="button" data-rm="${i}" aria-label="${esc(t('Remove'))}">×</button></span>`).join('');
+      box.querySelectorAll('[data-open]').forEach(b => b.onclick = () => Files.open(files[+b.dataset.open]));
+      box.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => { const [x] = files.splice(+b.dataset.rm, 1); if (x) dropped.push(x); drawFiles(); });
+    };
+    drawFiles();
+    c.querySelector('[data-add-file]').onclick = async () => {
+      const r = await window.daybook.files.pick();
+      if (!r) return;
+      r.files.forEach(x => { files.push(x); added.push(x); });
+      if (r.skipped && r.skipped.length) U.toast(t('Not added (too big or not allowed): {n}', { n: r.skipped.join(', ') }));
+      drawFiles();
+    };
     c.querySelector('[data-x]').onclick = U.closeModal;
     c.querySelector('#pf').onsubmit = (e) => {
       e.preventDefault();
       const f = new FormData(e.target);
       const data = { date: f.get('date'), time: f.get('time') || '', end: f.get('end') || '', color: f.get('color') || D.COLORS[0], note: f.get('note') || '' };
+      if (files.length || (p.files && p.files.length)) data.files = files;
+      saved = true;
+      added.filter(x => !files.includes(x)).forEach(x => window.daybook.files.remove(x.local));
+      dropped.filter(x => !added.includes(x)).forEach(x => Files.forget(x, plan && plan.id));
       if (plan) Store.update(plan.id, { title: f.get('title'), data });
       else {
         const rep = f.get('repeat') || '0'; const n = rep === '0' ? 1 : Number(rep.slice(1));
@@ -109,6 +153,8 @@ window.editPlan = function editPlan(plan, presetDate) {
       }
       U.closeModal();
     };
+    // Closing without saving (Cancel, Esc, click outside): throw away the copies of files added in this window.
+    return () => { if (!saved) added.forEach(x => window.daybook.files.remove(x.local)); };
   });
 };
 // "18:30 Dentist" → time + title
@@ -125,12 +171,13 @@ function timeline(plans) {
   if (!plans.length) return `<div class="empty"><b>${esc(t('A free day'))}</b>${esc(t('Nothing planned yet.'))}</div>`;
   return `<ul class="timeline">${plans.map(p => `<li class="${p.data.done ? 'done' : ''}" style="--c:${esc(p.data.color)}">
     <span class="tm">${esc(p.data.time || '—')}</span><span class="bar"></span>
-    <span class="ti">${esc(p.title)}${p.data.end ? ` <small>${esc(t('until {t}', { t: p.data.end }))}</small>` : ''}${p.data.note ? `<small>${esc(p.data.note.slice(0, 140))}</small>` : ''} ${UI.shareBadge(p)}</span>
+    <span class="ti">${esc(p.title)}${p.data.end ? ` <small>${esc(t('until {t}', { t: p.data.end }))}</small>` : ''}${p.data.note ? `<small>${esc(p.data.note.slice(0, 140))}</small>` : ''} ${UI.shareBadge(p)}${(p.data.files || []).length ? `<span class="chips tl-files">${Files.chips(p.data.files, `data-file-of="${esc(p.id)}" data-file`)}</span>` : ''}</span>
     <span class="row"><input type="checkbox" class="tick" data-done="${esc(p.id)}" ${p.data.done ? 'checked' : ''} aria-label="${esc(t('Done'))}"><button class="icon-btn" data-edit-plan="${esc(p.id)}" aria-label="${esc(t('Edit'))}">${U.icon('edit')}</button>${Store.mine(p) ? UI.shareBtn(p) : ''}${UI.delBtn(p)}</span></li>`).join('')}</ul>`;
 }
 function bindTimeline(el) {
   el.querySelectorAll('[data-done]').forEach(c => c.onchange = () => Store.update(c.dataset.done, d => { d.done = c.checked; }));
   el.querySelectorAll('[data-edit-plan]').forEach(b => b.onclick = () => editPlan(Store.get(b.dataset.editPlan)));
+  el.querySelectorAll('[data-file-of]').forEach(b => b.onclick = () => { const p = Store.get(b.dataset.fileOf); if (p) Files.open((p.data.files || [])[+b.dataset.file]); });
 }
 
 // ---------- TODAY (dashboard) ----------
@@ -178,7 +225,7 @@ V.today = {
           <ul class="checks"${tasksList ? ` data-list="${esc(tasksList.id)}"` : ''}>${tasks.length ? tasks.map((r, i) => taskRow(r, i, tasksList.id, !Store.canEdit(tasksList))).join('') : `<li class="muted">${esc(t('Nothing yet — add your first task below.'))}</li>`}</ul>
           <form class="add-row" id="task-add"><input class="i" placeholder="${esc(t('Add a task'))}" aria-label="${esc(t('Add a task'))}"><button class="btn" data-tip="${esc(t('Add'))}">${icon('plus')}</button></form></div>
         <div class="card dash"><h3>${esc(t('Upcoming events'))}<span class="sp"></span><a class="more-link" href="#plans">${esc(t('See calendar'))} →</a></h3>
-          ${upcoming.length ? `<ul class="events">${upcoming.map(p => `<li><span class="dot" style="background:${esc(p.data.color || '#2f6fed')}"></span><span class="ev-t">${esc(p.title)}</span><span class="ev-w">${esc(whenLabel(p))}</span></li>`).join('')}</ul>` : `<p class="muted">${esc(t('Nothing planned yet.'))}</p>`}
+          ${upcoming.length ? `<ul class="events">${upcoming.map(p => `<li><span class="dot" style="background:${esc(p.data.color || '#2f6fed')}"></span><span class="ev-t">${esc(p.title)}</span>${(p.data.files || []).length ? `<button class="icon-btn ev-clip" data-files-of="${esc(p.id)}" title="${esc(t('Attachments'))}: ${esc(p.data.files.map(f => f.name).join(', '))}" aria-label="${esc(t('Attachments'))}">${U.icon('clip')}<small>${p.data.files.length}</small></button>` : ''}<span class="ev-w">${esc(whenLabel(p))}</span></li>`).join('')}</ul>` : `<p class="muted">${esc(t('Nothing planned yet.'))}</p>`}
           <form class="add-row" id="quick"><input class="i" placeholder="${esc(t('Quick add: 18:30 Dentist'))}" aria-label="${esc(t('Quick add'))}"><button class="btn" data-tip="${esc(t('Add'))}">${icon('plus')}</button></form></div>
         <div class="card dash"><h3>${esc(t('Habits this week'))}<span class="sp"></span><a class="more-link" href="#routines">${esc(t('All'))} →</a></h3>
           ${habits.length ? `<div class="hgrid" style="--n:${habits.length}"><span></span>${U.dow().map(d => `<span class="hd">${esc(d.slice(0, 1))}</span>`).join('')}
@@ -200,6 +247,8 @@ V.today = {
       Store.update(l.id, d => { (d.rows = d.rows || []).push({ id: U.uid(), text: v, done: false }); });
       setTimeout(() => { const i = document.querySelector('#task-add input'); if (i) i.focus(); }, 40);
     };
+    // One file opens straight away; with more, the plan opens so the person can pick.
+    el.querySelectorAll('[data-files-of]').forEach(b => b.onclick = () => { const p = Store.get(b.dataset.filesOf); if (!p) return; const fs = p.data.files || []; if (fs.length === 1) Files.open(fs[0]); else editPlan(p); });
     el.querySelector('#note-add').onsubmit = (e) => {
       e.preventDefault(); const v = e.target.querySelector('input').value.trim(); if (!v) return;
       const l = specialList('quick', t('Quick notes'));

@@ -12,6 +12,8 @@ const path = require('path');
 const SCOPES = [
   'https://www.googleapis.com/auth/calendar.events',
   'https://www.googleapis.com/auth/calendar.calendarlist.readonly',
+  // Only the files Yliop itself uploads (attachments on plans) — never the rest of the person's Drive.
+  'https://www.googleapis.com/auth/drive.file',
   'openid', 'email'
 ];
 const API = 'https://www.googleapis.com/calendar/v3';
@@ -49,7 +51,7 @@ async function tokenRequest(params) {
 function status() {
   const cfg = readConfig();
   if (!tokens) tokens = loadTokens();
-  return { configured: !!cfg, connected: !!(tokens && tokens.refresh_token), email: tokens && tokens.email || '' };
+  return { configured: !!cfg, connected: !!(tokens && tokens.refresh_token), email: tokens && tokens.email || '', files: !!(tokens && /drive\.file/.test(tokens.scope || '')) };
 }
 
 // Opens Google sign-in in the default browser and waits (up to 5 minutes) for the redirect.
@@ -73,7 +75,7 @@ function connect(pageText) {
         const t = await tokenRequest({ code: u.searchParams.get('code'), client_id: cfg.clientId, client_secret: cfg.clientSecret, redirect_uri: `http://127.0.0.1:${redirectPort}/callback`, grant_type: 'authorization_code', code_verifier: verifier });
         let email = '';
         try { if (t.id_token) email = JSON.parse(Buffer.from(t.id_token.split('.')[1], 'base64').toString('utf8')).email || ''; } catch {}
-        tokens = { refresh_token: t.refresh_token, access_token: t.access_token, expires_at: Date.now() + (t.expires_in - 60) * 1000, email };
+        tokens = { refresh_token: t.refresh_token, access_token: t.access_token, expires_at: Date.now() + (t.expires_in - 60) * 1000, email, scope: t.scope || '' };
         saveTokens(tokens);
         resolve(status());
       } catch (e) { reject(e); }
@@ -141,10 +143,35 @@ async function listEvents(calendarId, timeMin, timeMax) {
     out.push(...(r.items || []));
     if (!r.nextPageToken) break; pageToken = r.nextPageToken;
   }
-  return out.map(e => ({ id: e.id, status: e.status, updated: e.updated, summary: e.summary || '', description: e.description || '', start: e.start || {}, end: e.end || {}, recurringEventId: e.recurringEventId || '' }));
+  return out.map(e => ({
+    id: e.id, status: e.status, updated: e.updated, summary: e.summary || '', description: e.description || '', start: e.start || {}, end: e.end || {}, recurringEventId: e.recurringEventId || '',
+    attachments: (e.attachments || []).filter(a => /^https:\/\//i.test(a.fileUrl || '')).map(a => ({ url: a.fileUrl, name: a.title || 'File', mime: a.mimeType || '', driveId: a.fileId || '' }))
+  }));
 }
-const insertEvent = (calendarId, ev) => call('POST', `${API}/calendars/${cal(calendarId)}/events`, ev);
-const patchEvent = (calendarId, id, ev) => call('PATCH', `${API}/calendars/${cal(calendarId)}/events/${encodeURIComponent(id)}`, ev);
+// supportsAttachments lets Yliop add and remove files on an event without Google dropping them.
+const insertEvent = (calendarId, ev) => call('POST', `${API}/calendars/${cal(calendarId)}/events?supportsAttachments=true`, ev);
+const patchEvent = (calendarId, id, ev) => call('PATCH', `${API}/calendars/${cal(calendarId)}/events/${encodeURIComponent(id)}?supportsAttachments=true`, ev);
+
+// Uploads one file into the person's Google Drive (only visible to Yliop through drive.file) and
+// returns the link Google Calendar uses for event attachments.
+async function uploadFile(filePath, name, mime) {
+  const st = status();
+  if (!st.files) throw Object.assign(new Error('Reconnect Google Calendar to send attachments.'), { code: 'no_files_scope' });
+  const tok = await accessToken();
+  const boundary = 'yliop' + crypto.randomBytes(12).toString('hex');
+  const meta = JSON.stringify({ name, mimeType: mime || 'application/octet-stream' });
+  const body = Buffer.concat([
+    Buffer.from(`--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${meta}\r\n--${boundary}\r\nContent-Type: ${mime || 'application/octet-stream'}\r\n\r\n`),
+    fs.readFileSync(filePath),
+    Buffer.from(`\r\n--${boundary}--`)
+  ]);
+  const res = await net.fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,webViewLink,mimeType,name', {
+    method: 'POST', headers: { Authorization: 'Bearer ' + tok, 'Content-Type': `multipart/related; boundary=${boundary}` }, body
+  });
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) { const e = new Error((json.error && json.error.message) || ('Google Drive ' + res.status)); e.status = res.status; throw e; }
+  return { driveId: json.id, url: json.webViewLink || `https://drive.google.com/open?id=${json.id}`, mime: json.mimeType || mime || '' };
+}
 const deleteEvent = (calendarId, id) => call('DELETE', `${API}/calendars/${cal(calendarId)}/events/${encodeURIComponent(id)}`);
 
-module.exports = { status, connect, disconnect, calendars, listEvents, insertEvent, patchEvent, deleteEvent };
+module.exports = { status, connect, disconnect, calendars, listEvents, insertEvent, patchEvent, deleteEvent, uploadFile };
