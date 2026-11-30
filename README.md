@@ -24,11 +24,13 @@ Yliop runs on Windows (Electron). All data is saved on the computer first, so it
 | Settings | Name, language, currency and categories (you write them once). Choose your sections, keyboard or pen, colour and theme. Backups |
 | Welcome guide | How to open Yliop, how to save a copy, and the two ways to use it |
 
-## Monthly payments and reminders
+## Fixed payments, reminders and the desktop widget
 
-In **Expenses › Monthly payments** you add what you pay every month (car payment, rent, child support…): the amount, whether it's a minimum, the category and the day it falls due. If that day is a Saturday or Sunday, it moves to the Friday before, like most paydays.
+In **Expenses › Fixed payments** you add what you pay regularly (car payment, rent, child support, insurance…): the amount, whether it's a minimum, the category, the first payment date and how often it repeats — every N days, weeks, months or years (every month, every 2 months, once a year…). If a date falls on a Saturday or Sunday it moves to the Friday before, like most paydays (you can switch that off per payment).
 
-From that day on, the payment shows at the top of **Today** and Yliop sends a computer notification once a day until you tap **Paid**. Paying asks for the amount and date and adds the expense to the wallet. **Settings › Reminders** opens Yliop (minimised) when Windows starts, so the reminders always arrive; it switches on by itself when you add your first monthly payment.
+From that day on, the payment shows at the top of **Today** and Yliop sends a computer notification once a day until you tap **Paid**. Paying asks for the amount and date and adds the expense to the wallet. **Settings › Reminders** opens Yliop (minimised) when Windows starts, so the reminders always arrive; it switches on by itself when you add your first fixed payment.
+
+**Settings › Reminders › Desktop widget** puts a small window on the desktop with what comes next — payments (due ones in red, with a **Paid** button), events and today's tasks — and when. Move it by its top bar; it can stay above other windows. Clicking a row opens Yliop on that page. The widget shows while Yliop is running (it starts minimised with Windows).
 
 ## Run it on your computer
 

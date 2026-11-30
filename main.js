@@ -4,7 +4,7 @@
 // happens in the sandboxed renderer under a strict CSP.
 'use strict';
 
-const { app, BrowserWindow, ipcMain, dialog, shell, safeStorage, Menu, net, Notification } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, shell, safeStorage, Menu, net, Notification, screen } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const { pathToFileURL } = require('url');
@@ -26,11 +26,12 @@ const STARTED_HIDDEN = process.argv.includes('--hidden');
 // One Yliop at a time. Opening it again brings the running one to the front.
 if (!app.requestSingleInstanceLock()) app.quit();
 app.on('second-instance', () => showWindow());
-function showWindow(hash) {
+function showWindow(hash, action) {
   if (!win || win.isDestroyed()) return;
   if (win.isMinimized()) win.restore();
   win.show(); win.focus();
   if (hash) win.webContents.send('app:nav', hash);
+  if (action) win.webContents.send('app:action', action);
 }
 
 function createWindow() {
@@ -54,6 +55,7 @@ function createWindow() {
     }
   });
   win.loadFile(INDEX);
+  win.on('closed', () => { if (widget && !widget.isDestroyed()) widget.destroy(); });
   if (STARTED_HIDDEN) win.once('ready-to-show', () => { win.showInactive(); win.minimize(); });
 
   // While running from source (npm start), write problems to daybook-debug.log in the project folder.
@@ -93,6 +95,7 @@ app.whenReady().then(() => {
     { role: 'appMenu' }, { role: 'editMenu' }, { role: 'viewMenu' }, { role: 'windowMenu' }
   ]) : null);
   createWindow();
+  if (widgetPrefs().on) openWidget();
   setTimeout(() => checkForUpdates(false), 4000);
   setInterval(() => checkForUpdates(false), 6 * 60 * 60 * 1000);
   app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
@@ -243,6 +246,61 @@ handle('notify:show', (_e, o) => {
   n.show();
   return true;
 });
+// ---------- Desktop widget ----------
+// A small window on the desktop with what comes next (payments, events, tasks). The main window
+// works out the list (it has the diary and the language) and sends it here; the widget only shows it.
+const WIDGET_HTML = path.join(__dirname, 'src', 'widget.html');
+const WIDGET_URL = pathToFileURL(WIDGET_HTML).href;
+const WIDGET_FILE = () => path.join(app.getPath('userData'), 'widget.json');
+let widget = null, widgetFeed = null;
+function widgetPrefs() { try { return JSON.parse(fs.readFileSync(WIDGET_FILE(), 'utf8')) || {}; } catch { return {}; } }
+function saveWidgetPrefs(patch) { const p = Object.assign(widgetPrefs(), patch); try { writeAtomic(WIDGET_FILE(), JSON.stringify(p)); } catch {} return p; }
+function openWidget() {
+  if (widget && !widget.isDestroyed()) { widget.showInactive(); return; }
+  const p = widgetPrefs(), W = 330, H = 380;
+  const area = screen.getPrimaryDisplay().workArea;
+  let x = Number.isFinite(p.x) ? p.x : area.x + area.width - W - 24, y = Number.isFinite(p.y) ? p.y : area.y + 24;
+  // Back on screen if the monitor it was on is gone.
+  const on = screen.getAllDisplays().some(d => x >= d.workArea.x - W / 2 && x < d.workArea.x + d.workArea.width - W / 2 && y >= d.workArea.y - 10 && y < d.workArea.y + d.workArea.height - 60);
+  if (!on) { x = area.x + area.width - W - 24; y = area.y + 24; }
+  widget = new BrowserWindow({
+    x, y, width: W, height: H, frame: false, transparent: true, resizable: false, maximizable: false, minimizable: false,
+    fullscreenable: false, skipTaskbar: true, alwaysOnTop: !!p.top, show: false, title: 'Yliop', backgroundColor: '#00000000',
+    webPreferences: { preload: path.join(__dirname, 'widget-preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false }
+  });
+  widget.loadFile(WIDGET_HTML);
+  widget.once('ready-to-show', () => { widget.showInactive(); if (widgetFeed) widget.webContents.send('widget:feed', widgetFeed); });
+  // Transparent windows can't be resized on Windows, so the widget has a fixed size and is moved by its top bar.
+  const keep = () => { if (widget && !widget.isDestroyed()) { const b = widget.getBounds(); saveWidgetPrefs({ x: b.x, y: b.y }); } };
+  widget.on('moved', keep);
+  widget.on('closed', () => { widget = null; });
+  widget.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  widget.webContents.on('will-navigate', (e) => e.preventDefault());
+}
+function closeWidget() { if (widget && !widget.isDestroyed()) widget.destroy(); widget = null; }
+handle('widget:get', () => { const p = widgetPrefs(); return { on: !!p.on, top: !!p.top }; });
+handle('widget:set', (_e, o) => {
+  const p = saveWidgetPrefs({ on: !!(o && o.on), top: !!(o && o.top) });
+  if (p.on) { openWidget(); if (widget) widget.setAlwaysOnTop(!!p.top); } else closeWidget();
+  return { on: p.on, top: p.top };
+});
+handle('widget:feed', (_e, feed) => {
+  widgetFeed = JSON.parse(JSON.stringify(feed || {})); // plain data only
+  if (widget && !widget.isDestroyed()) widget.webContents.send('widget:feed', widgetFeed);
+  return true;
+});
+// From the widget itself (its own page, its own small API).
+function fromWidget(event) { return String((event.senderFrame && event.senderFrame.url) || '').split('#')[0].split('?')[0] === WIDGET_URL; }
+ipcMain.handle('widgetwin:ready', (event) => { if (!fromWidget(event)) throw new Error('Blocked IPC sender'); return widgetFeed; });
+ipcMain.handle('widgetwin:open', (event, o) => {
+  if (!fromWidget(event)) throw new Error('Blocked IPC sender');
+  const hash = /^[a-z]{2,20}$/.test(String(o && o.hash)) ? o.hash : 'today';
+  const a = o && o.action && o.action.type === 'pay' ? { type: 'pay', w: clip(o.action.w, 60), b: clip(o.action.b, 60), k: clip(o.action.k, 12) } : null;
+  showWindow(hash, a);
+  return true;
+});
+ipcMain.handle('widgetwin:hide', (event) => { if (!fromWidget(event)) throw new Error('Blocked IPC sender'); saveWidgetPrefs({ on: false }); closeWidget(); if (win && !win.isDestroyed()) win.webContents.send('widget:changed'); return true; });
+
 // Open Yliop (minimised) when the person signs in to Windows, so reminders reach them.
 handle('autostart:get', () => app.isPackaged ? app.getLoginItemSettings({ args: ['--hidden'] }).openAtLogin : false);
 handle('autostart:set', (_e, on) => {

@@ -1,42 +1,59 @@
-// Monthly payments (car loan, rent, child support…): they live in a wallet as `bills`.
-// Each one falls due on a day of the month (moved back to the Friday before when that day is a
-// weekend, like most paydays). From then on Yliop shows it on Today and sends a computer
+// Fixed payments (car loan, rent, child support, insurance…): they live in a wallet as `bills`.
+// Each one repeats every n days, weeks, months or years from its first date (moved back to the
+// Friday before when it falls on a weekend, like most paydays, unless switched off). From then on Yliop shows it on Today and sends a computer
 // notification once a day until the person marks it as paid. Paying adds the expense.
 'use strict';
 window.Bills = (() => {
   const key = (y, m0) => `${y}-${U.pad(m0 + 1)}`;
-
-  // Day `day` of the month, or the Friday before it when that falls on Saturday or Sunday.
-  function dueDate(y, m0, day) {
-    const last = new Date(y, m0 + 1, 0).getDate();
-    const d = new Date(y, m0, Math.min(Math.max(1, day || 1), last));
-    if (d.getDay() === 6) d.setDate(d.getDate() - 1);
-    else if (d.getDay() === 0) d.setDate(d.getDate() - 2);
+  const UNITS = ['day', 'week', 'month', 'year'];
+  // How often a payment repeats: every n days / weeks / months / years (old payments: every month).
+  const every = (b) => { const e = b.every || {}; return { n: Math.min(99, Math.max(1, Number(e.n) || 1)), unit: UNITS.includes(e.unit) ? e.unit : 'month' }; };
+  const byMonth = (b) => ['month', 'year'].includes(every(b).unit);
+  // Saturday or Sunday → the Friday before (like most paydays), unless switched off for this payment.
+  function weekend(d, on) {
+    if (on === false) return d;
+    if (d.getDay() === 6) d.setDate(d.getDate() - 1); else if (d.getDay() === 0) d.setDate(d.getDate() - 2);
     return d;
   }
-
-  // Unpaid months of one bill, from its first month up to now, whose due date has arrived.
-  function openCycles(bill, today = new Date()) {
-    const out = [];
-    const [sy, sm] = String(bill.start || Q.monthKey(today)).split('-').map(Number);
-    let y = sy, m0 = sm - 1;
-    const endKey = Q.monthKey(today);
-    for (let n = 0; n < 36 && key(y, m0) <= endKey; n++) {
-      const k = key(y, m0), due = dueDate(y, m0, bill.day);
-      if (!(bill.paid || {})[k] && U.iso(due) <= U.iso(today)) out.push({ key: k, due: U.iso(due) });
-      m0++; if (m0 > 11) { m0 = 0; y++; }
+  function dueDate(y, m0, day, shift) {
+    const last = new Date(y, m0 + 1, 0).getDate();
+    return weekend(new Date(y, m0, Math.min(Math.max(1, day || 1), last)), shift);
+  }
+  // The first payment date (before any weekend move).
+  function firstDate(b) {
+    if (b.anchor) return U.parse(b.anchor);
+    const [y, m] = String(b.start || Q.monthKey()).split('-').map(Number);
+    return new Date(y, m - 1, Math.min(b.day || 1, new Date(y, m, 0).getDate()));
+  }
+  // Every payment date up to `until` (YYYY-MM-DD). Monthly/yearly ones are keyed by month (YYYY-MM),
+  // the others by their date.
+  function occurrences(b, until) {
+    const out = [], e = every(b), f = firstDate(b);
+    for (let i = 0; i < 4000; i++) {
+      let k, d;
+      if (byMonth(b)) {
+        const mi = f.getMonth() + i * (e.unit === 'year' ? 12 * e.n : e.n);
+        const y = f.getFullYear() + Math.floor(mi / 12), m0 = ((mi % 12) + 12) % 12;
+        k = key(y, m0); d = dueDate(y, m0, b.day || f.getDate(), b.shift);
+      } else {
+        const raw = U.addDays(f, i * (e.unit === 'week' ? 7 * e.n : e.n));
+        k = U.iso(raw); d = weekend(new Date(raw), b.shift);
+      }
+      const due = U.iso(d);
+      if (due > until) break;
+      out.push({ key: k, due });
     }
     return out;
   }
 
+  // Unpaid payments whose date has arrived (the last 12 at most).
+  function openCycles(bill, today = new Date()) {
+    return occurrences(bill, U.iso(today)).filter(o => !(bill.paid || {})[o.key]).slice(-12);
+  }
+  // The next payment still to come.
   function next(bill, today = new Date()) {
-    let y = today.getFullYear(), m0 = today.getMonth();
-    for (let n = 0; n < 3; n++) {
-      const k = key(y, m0), due = dueDate(y, m0, bill.day);
-      if (!(bill.paid || {})[k] && U.iso(due) > U.iso(today)) return { key: k, due: U.iso(due) };
-      m0++; if (m0 > 11) { m0 = 0; y++; }
-    }
-    return null;
+    const td = U.iso(today);
+    return occurrences(bill, U.iso(U.addDays(today, 800))).find(o => o.due > td && !(bill.paid || {})[o.key]) || null;
   }
 
   // Everything due now, across the wallets this person can edit.
@@ -49,7 +66,9 @@ window.Bills = (() => {
     return list.sort((a, b) => a.due.localeCompare(b.due));
   }
 
-  const monthLabel = (k) => { const [y, m] = k.split('-').map(Number); return U.cap(U.monthName(m - 1)) + ' ' + y; };
+  // "Novembro 2026" for monthly keys, "2 dez. 2026" for day/week keys.
+  const monthLabel = (k) => { if (k.length > 7) return U.fmtDate(k, { day: 'numeric', month: 'short', year: 'numeric' }); const [y, m] = k.split('-').map(Number); return U.cap(U.monthName(m - 1)) + ' ' + y; };
+  const everyLabel = (b) => { const e = every(b); const one = { day: 'Every day', week: 'Every week', month: 'Every month', year: 'Every year' }, many = { day: 'Every {n} days', week: 'Every {n} weeks', month: 'Every {n} months', year: 'Every {n} years' }; return e.n === 1 ? t(one[e.unit]) : t(many[e.unit], { n: e.n }); };
   const amountLabel = (b) => (b.min ? t('at least {x}', { x: U.money(b.amount) }) : U.money(b.amount));
 
   function markPaid(walletId, billId, k, amount, date) {
@@ -86,31 +105,44 @@ window.Bills = (() => {
 
   function editModal(w, bill) {
     const { esc, icon } = U; const s = Store.settings();
-    const b = bill || { name: '', amount: '', min: false, day: 25, category: s.categories.includes(t('Bills')) ? t('Bills') : s.categories[0] };
-    U.modal(`<h2>${esc(bill ? t('Monthly payment') : t('New monthly payment'))}</h2>
+    const today = new Date();
+    const b = bill || { name: '', amount: '', min: false, day: 25, category: s.categories.includes(t('Bills')) ? t('Bills') : s.categories[0], every: { n: 1, unit: 'month' }, shift: true };
+    const e = every(b);
+    const first = bill ? U.iso(firstDate(bill)) : U.iso(new Date(today.getFullYear(), today.getMonth() + (today.getDate() > 25 ? 1 : 0), 25));
+    const unitOpts = [['day', t('days')], ['week', t('weeks')], ['month', t('months')], ['year', t('years')]];
+    U.modal(`<h2>${esc(bill ? t('Fixed payment') : t('New fixed payment'))}</h2>
       <form class="stack" id="bef">
         <label class="f">${esc(t('What'))}<input class="i" name="name" required maxlength="60" value="${esc(b.name)}" placeholder="${esc(t('e.g. Car payment, Rent'))}"></label>
         <div class="fgrid">
           <label class="f">${esc(t('Amount'))}<input class="i" name="amount" inputmode="decimal" pattern="[0-9]+([.,][0-9]{1,2})?" required value="${esc(String(b.amount).replace('.', ','))}"></label>
-          <label class="f">${esc(t('Remind me from day'))}<input class="i" name="day" type="number" min="1" max="31" required value="${esc(String(b.day))}"></label>
           <label class="f">${esc(t('Category'))}<select class="i" name="category">${s.categories.map(c => `<option ${c === b.category ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></label>
         </div>
+        <div class="fgrid">
+          <label class="f">${esc(t('First payment on'))}<input class="i" type="date" name="first" required value="${esc(first)}"></label>
+          <label class="f">${esc(t('Repeats every'))}<span class="row" style="gap:6px;flex-wrap:nowrap"><input class="i" name="n" type="number" min="1" max="99" required value="${e.n}" style="width:5.5em"><select class="i" name="unit">${unitOpts.map(([v, l]) => `<option value="${v}" ${v === e.unit ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></span></label>
+        </div>
         <label class="choice"><input type="checkbox" name="min" ${b.min ? 'checked' : ''}>${esc(t('This is a minimum — I may pay more'))}</label>
-        <p class="small muted">${esc(t('If that day is a Saturday or Sunday, the reminder starts on the Friday before (like most paydays). Yliop reminds you every day until you mark it as paid.'))}</p>
+        <label class="choice"><input type="checkbox" name="shift" ${b.shift !== false ? 'checked' : ''}>${esc(t('If it falls on a Saturday or Sunday, remind me on the Friday before'))}</label>
+        <p class="small muted" id="bef-prev"></p>
         <div class="row">${bill ? `<button type="button" class="btn danger" data-del>${icon('trash')}${esc(t('Delete'))}</button>` : ''}<span class="sp"></span><button type="button" class="btn" data-x>${esc(t('Cancel'))}</button><button class="btn pri">${esc(t('Save'))}</button></div>
       </form>`, (c) => {
+      const form = c.querySelector('#bef');
+      const read = () => { const f = new FormData(form); const fd = String(f.get('first') || U.iso()); return { anchor: fd, day: U.parse(fd).getDate(), start: fd.slice(0, 7), every: { n: Math.min(99, Math.max(1, Number(f.get('n')) || 1)), unit: f.get('unit') }, shift: !!f.get('shift') }; };
+      // Show the next three dates, so the person sees what the rule means.
+      const preview = () => { const r = read(); const list = occurrences(r, U.iso(U.addDays(U.parse(r.anchor), 1200))).slice(0, 3); c.querySelector('#bef-prev').textContent = t('Next reminders: {d}', { d: list.map(o => U.fmtDate(o.due, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })).join(' · ') }) + '. ' + t('Yliop reminds you every day until you mark it as paid.'); };
+      form.addEventListener('input', preview); form.addEventListener('change', preview); preview();
       c.querySelector('[data-x]').onclick = U.closeModal;
       const del = c.querySelector('[data-del]');
       if (del) del.onclick = () => { U.closeModal(); Store.update(w.id, d => { d.bills = (d.bills || []).filter(x => x.id !== bill.id); }); U.toast(t('Deleted')); };
-      c.querySelector('#bef').onsubmit = (e) => {
-        e.preventDefault(); const f = new FormData(e.target);
+      form.onsubmit = (ev) => {
+        ev.preventDefault(); const f = new FormData(form);
         const amount = Math.round(parseFloat(String(f.get('amount')).replace(',', '.')) * 100) / 100;
         if (!(amount > 0)) return;
-        const patch = { name: String(f.get('name')).trim(), amount, day: Math.min(31, Math.max(1, Number(f.get('day')) || 1)), category: f.get('category'), min: !!f.get('min') };
+        const patch = Object.assign({ name: String(f.get('name')).trim(), amount, category: f.get('category'), min: !!f.get('min') }, read());
         Store.update(w.id, d => {
           d.bills = d.bills || [];
           const ex = bill && d.bills.find(x => x.id === bill.id);
-          if (ex) Object.assign(ex, patch); else d.bills.push(Object.assign({ id: U.uid(), start: Q.monthKey(), paid: {} }, patch));
+          if (ex) Object.assign(ex, patch); else d.bills.push(Object.assign({ id: U.uid(), paid: {} }, patch));
         });
         U.closeModal();
         if (!bill) window.daybook.autoStart && window.daybook.autoStart.get().then(on => { if (!on && !Store.settings().autoStartSet) { Store.setSettings({ autoStartSet: true }); window.daybook.autoStart.set(true); U.toast(t('Yliop now opens when the computer starts, so it can remind you.')); } }).catch(() => {});
@@ -124,12 +156,12 @@ window.Bills = (() => {
     const rows = bills.map(b => {
       const open = openCycles(b), nx = next(b);
       const st = open.length ? `<span class="pill bill-due">${esc(t('To pay'))} · ${esc(monthLabel(open[0].key))}</span>` : nx ? `<span class="pill">${esc(t('Next: {d}', { d: U.fmtDate(nx.due, { day: 'numeric', month: 'short' }) }))}</span>` : `<span class="pill bill-ok">${esc(t('Paid'))}</span>`;
-      return `<li class="bill"><div><b>${esc(b.name)}</b><small class="muted">${esc(amountLabel(b))} · ${esc(b.category)}</small><span class="bill-st">${st}</span></div><span class="sp"></span>
+      return `<li class="bill"><div><b>${esc(b.name)}</b><small class="muted">${esc(amountLabel(b))} · ${esc(everyLabel(b))} · ${esc(b.category)}</small><span class="bill-st">${st}</span></div><span class="sp"></span>
         ${!ro && open.length ? `<button class="btn pri small" data-bill-pay="${esc(b.id)}" data-k="${esc(open[0].key)}">${icon('check')}${esc(t('Paid'))}</button>` : ''}
         ${ro ? '' : `<button class="icon-btn" data-bill-edit="${esc(b.id)}" aria-label="${esc(t('Edit'))}">${icon('edit')}</button>`}</li>`;
     }).join('');
-    return `<div class="card"><h3>${icon('repeat')} ${esc(t('Monthly payments'))}<span class="sp"></span>${ro ? '' : `<button class="btn ghost small" data-bill-new>${icon('plus')}${esc(t('Add'))}</button>`}</h3>
-      ${bills.length ? `<ul class="bills">${rows}</ul>` : `<p class="muted small">${esc(t('Car payment, rent, money for the kids… Yliop reminds you every month until it is paid.'))}</p>`}</div>`;
+    return `<div class="card"><h3>${icon('repeat')} ${esc(t('Fixed payments'))}<span class="sp"></span>${ro ? '' : `<button class="btn ghost small" data-bill-new>${icon('plus')}${esc(t('Add'))}</button>`}</h3>
+      ${bills.length ? `<ul class="bills">${rows}</ul>` : `<p class="muted small">${esc(t('Car payment, rent, money for the kids, insurance… Every month, every 2 months, every year — Yliop reminds you until it is paid.'))}</p>`}</div>`;
   }
 
   // Card for Today: only what is due now.
@@ -176,5 +208,18 @@ window.Bills = (() => {
     setInterval(() => { ensureAutoStart(); notify(); }, 30 * 60 * 1000);
   }
 
-  return { dueDate, openCycles, next, due, markPaid, card, todayCard, bind, notify, start, editModal, ensureAutoStart };
+  // What comes next, for the desktop widget: payments due now first, then the next dates.
+  function upcoming(days = 60, today = new Date()) {
+    const td = U.iso(today), until = U.iso(U.addDays(today, days)), out = [];
+    for (const w of Q.wallets()) {
+      if (!Store.canEdit(w)) continue;
+      for (const b of w.data.bills || []) {
+        for (const c of openCycles(b, today)) out.push({ w, b, ...c, now: true });
+        const nx = next(b, today); if (nx && nx.due <= until) out.push({ w, b, ...nx, now: false });
+      }
+    }
+    return out.sort((a, b) => (a.now === b.now ? a.due.localeCompare(b.due) : a.now ? -1 : 1));
+  }
+
+  return { dueDate, occurrences, openCycles, next, due, upcoming, markPaid, payModal, card, todayCard, bind, notify, start, editModal, ensureAutoStart, amountLabel, periodLabel: monthLabel, everyLabel };
 })();

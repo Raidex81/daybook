@@ -213,5 +213,13 @@
     if (!Q.wallets().length && Store.settings().setupDone) Store.create('wallet', t('My expenses'), { budget: 0, entries: [], order: 0 });
     if (window.daybook.onNav) window.daybook.onNav((h) => { if (location.hash !== '#' + h) location.hash = h; });
     Bills.start();
+    WidgetFeed.start();
+    if (window.daybook.widget && window.daybook.widget.onChanged) window.daybook.widget.onChanged(() => { if (current === 'settings' && !typing()) schedule(); });
+    // "Paid" pressed in the desktop widget: open the same payment form here.
+    if (window.daybook.onAction) window.daybook.onAction((a) => {
+      if (!a || a.type !== 'pay') return;
+      const w = Store.get(a.w), b = w && (w.data.bills || []).find(x => x.id === a.b);
+      if (b) setTimeout(() => Bills.payModal({ w, b, key: a.k }), 150);
+    });
   })();
 })();

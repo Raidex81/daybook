@@ -24,6 +24,8 @@ contextBridge.exposeInMainWorld('daybook', {
   installUpdate: call('update:install'),
   notify: call('notify:show'),
   autoStart: { get: call('autostart:get'), set: call('autostart:set') },
+  widget: { get: call('widget:get'), set: call('widget:set'), feed: call('widget:feed'), onChanged: (cb) => { const fn = () => cb(); ipcRenderer.on('widget:changed', fn); return () => ipcRenderer.removeListener('widget:changed', fn); } },
+  onAction: (cb) => { const fn = (_e, a) => cb(a); ipcRenderer.on('app:action', fn); return () => ipcRenderer.removeListener('app:action', fn); },
   onNav: (cb) => { const fn = (_e, h) => cb(h); ipcRenderer.on('app:nav', fn); return () => ipcRenderer.removeListener('app:nav', fn); },
   gcal: {
     status: call('gcal:status'), connect: call('gcal:connect'), disconnect: call('gcal:disconnect'),
