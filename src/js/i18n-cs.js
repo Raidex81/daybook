@@ -536,7 +536,32 @@ I18N.dict.cs = {
   "Files from Google Calendar open in your web browser. Files you add here also go to Google Calendar.": "Soubory z Google Kalendáře se otevřou v prohlížeči. Soubory, které přidáš tady, se pošlou i do Google Kalendáře.",
   "To send attachments to Google Calendar, connect again once.": "Aby se přílohy posílaly do Google Kalendáře, připoj se ještě jednou.",
   "Connect again": "Připojit znovu",
-  "Yliop {v} is ready. It installs by itself when you close Yliop.": "Yliop {v} je připraven. Nainstaluje se sám, až Yliop zavřeš."
+  "Yliop {v} is ready. It installs by itself when you close Yliop.": "Yliop {v} je připraven. Nainstaluje se sám, až Yliop zavřeš.",
+  "Car payment, rent, money for the kids… Yliop reminds you every month until it is paid.": "Splátka auta, nájem, výživné… Yliop ti každý měsíc připomene, dokud to nezaplatíš.",
+  "Deleted": "Smazáno",
+  "If that day is a Saturday or Sunday, the reminder starts on the Friday before (like most paydays). Yliop reminds you every day until you mark it as paid.": "Pokud ten den připadne na sobotu nebo neděli, připomínka začne v pátek předtím (jako většina výplat). Yliop ti připomíná každý den, dokud to neoznačíš jako zaplacené.",
+  "It is added to your expenses.": "Přidá se do tvých výdajů.",
+  "Mark as paid": "Označit jako zaplacené",
+  "Minimum {x}. Write what you actually paid.": "Minimálně {x}. Napiš, kolik jsi skutečně zaplatil(a).",
+  "Monthly payment": "Měsíční platba",
+  "Monthly payments": "Měsíční platby",
+  "New monthly payment": "Nová měsíční platba",
+  "Next: {d}": "Další: {d}",
+  "Open Yliop when the computer starts (minimised)": "Otevřít Yliop po spuštění počítače (minimalizovaný)",
+  "Paid": "Zaplaceno",
+  "Paid: {x}": "Zaplaceno: {x}",
+  "Payment reminders appear as computer notifications while Yliop is open. Opening it when the computer starts makes sure you get them.": "Připomínky plateb se zobrazují jako oznámení v počítači, když je Yliop otevřený. Když se otevře po spuštění počítače, určitě je dostaneš.",
+  "Payments to make": "Platby k zaplacení",
+  "Remind me from day": "Připomínat ode dne",
+  "Reminders": "Připomínky",
+  "That is less than the minimum of {x}. Save anyway?": "To je méně než minimum {x}. Přesto uložit?",
+  "This is a minimum — I may pay more": "Je to minimum — můžu zaplatit víc",
+  "To pay": "K zaplacení",
+  "To pay: {n}": "K zaplacení: {n}",
+  "Yliop now opens when the computer starts, so it can remind you.": "Yliop se teď otevře po spuštění počítače, aby ti mohl připomínat.",
+  "at least {x}": "alespoň {x}",
+  "e.g. Car payment, Rent": "např. Splátka auta, Nájem",
+  "{a} for {m}. Open Yliop and tap “Paid” when it is done.": "{a} za {m}. Otevři Yliop a klepni na „Zaplaceno“, až to bude hotové."
 };
 
 I18N.content.cs = {

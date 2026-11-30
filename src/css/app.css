@@ -398,3 +398,14 @@ kbd{font:12px var(--ui);border:1px solid var(--line);border-bottom-width:2px;bor
 #pf-files:empty{display:none}
 .ev-clip{display:inline-flex;align-items:center;gap:2px;width:auto;padding:0 6px;color:var(--ink2)}
 .ev-clip svg{width:15px;height:15px}.ev-clip small{font-size:12px}
+
+/* Monthly payments (bills.js) */
+.bills{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.bill{display:flex;align-items:center;gap:8px;padding:8px 10px;border:1px solid var(--line);border-radius:12px;background:var(--paper)}
+.bill>div{display:flex;flex-direction:column;min-width:0;flex:1}
+.bill-st{margin-top:4px}
+.bill>div b{overflow:hidden;text-overflow:ellipsis}
+.pill.bill-due{background:color-mix(in srgb,#e5534b 14%,var(--paper));border-color:transparent;color:var(--ink)}
+.pill.bill-ok{background:color-mix(in srgb,var(--leaf) 16%,var(--paper));border-color:transparent;color:var(--ink)}
+.card.bill-alert{border:2px solid #e5534b;margin-bottom:16px}
+.card.bill-alert h3{color:#c2413a}

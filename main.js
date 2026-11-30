@@ -4,7 +4,7 @@
 // happens in the sandboxed renderer under a strict CSP.
 'use strict';
 
-const { app, BrowserWindow, ipcMain, dialog, shell, safeStorage, Menu, net } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, shell, safeStorage, Menu, net, Notification } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const { pathToFileURL } = require('url');
@@ -20,9 +20,22 @@ const INDEX = path.join(__dirname, 'src', 'index.html');
 app.setPath('userData', path.join(app.getPath('appData'), 'Daybook'));
 
 let win = null;
+// Started by Windows at sign-in (for payment reminders): open minimised instead of in the person's face.
+const STARTED_HIDDEN = process.argv.includes('--hidden');
+
+// One Yliop at a time. Opening it again brings the running one to the front.
+if (!app.requestSingleInstanceLock()) app.quit();
+app.on('second-instance', () => showWindow());
+function showWindow(hash) {
+  if (!win || win.isDestroyed()) return;
+  if (win.isMinimized()) win.restore();
+  win.show(); win.focus();
+  if (hash) win.webContents.send('app:nav', hash);
+}
 
 function createWindow() {
   win = new BrowserWindow({
+    show: !STARTED_HIDDEN,
     width: 1280,
     height: 860,
     minWidth: 380,
@@ -41,6 +54,7 @@ function createWindow() {
     }
   });
   win.loadFile(INDEX);
+  if (STARTED_HIDDEN) win.once('ready-to-show', () => { win.showInactive(); win.minimize(); });
 
   // While running from source (npm start), write problems to daybook-debug.log in the project folder.
   if (!app.isPackaged) {
@@ -74,6 +88,7 @@ app.on('web-contents-created', (_e, contents) => {
 });
 
 app.whenReady().then(() => {
+  if (process.platform === 'win32') app.setAppUserModelId('app.daybook.diary');
   Menu.setApplicationMenu(process.platform === 'darwin' ? Menu.buildFromTemplate([
     { role: 'appMenu' }, { role: 'editMenu' }, { role: 'viewMenu' }, { role: 'windowMenu' }
   ]) : null);
@@ -216,6 +231,25 @@ handle('print:pdf', async (_e, name) => {
 
 handle('shell:open', (_e, url) => { if (/^https:\/\//i.test(String(url))) shell.openExternal(url); return true; });
 handle('app:info', () => ({ version: app.getVersion(), platform: process.platform }));
+
+// ---------- Reminders ----------
+// A computer notification (payment reminders). Clicking it brings Yliop to the front on that page.
+const clip = (v, n) => String(v || '').slice(0, n);
+handle('notify:show', (_e, o) => {
+  if (!Notification.isSupported()) return false;
+  const hash = /^[a-z]{2,20}$/.test(String(o && o.hash)) ? o.hash : 'today';
+  const n = new Notification({ title: clip(o && o.title, 120), body: clip(o && o.body, 300), icon: path.join(__dirname, 'build', 'icon.png') });
+  n.on('click', () => showWindow(hash));
+  n.show();
+  return true;
+});
+// Open Yliop (minimised) when the person signs in to Windows, so reminders reach them.
+handle('autostart:get', () => app.isPackaged ? app.getLoginItemSettings({ args: ['--hidden'] }).openAtLogin : false);
+handle('autostart:set', (_e, on) => {
+  if (!app.isPackaged) return false;
+  app.setLoginItemSettings({ openAtLogin: !!on, args: ['--hidden'] });
+  return !!on;
+});
 
 // ---------- Updates (GitHub Releases: github.com/Raidex81/daybook) ----------
 // Windows: electron-updater downloads the new version in the background and installs it on restart.

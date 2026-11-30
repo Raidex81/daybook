@@ -219,6 +219,7 @@ V.today = {
     const whenLabel = (p) => p.data.date === day ? (p.data.time || t('Today')) : U.fmtDate(p.data.date, { weekday: 'short', day: 'numeric' }) + (p.data.time ? ' · ' + p.data.time : '');
 
     el.innerHTML = `
+      ${Bills.todayCard()}
       ${tiles.length ? `<div class="tiles">${tiles.map(([id, ic, a, b, c]) => `<a class="tile tile-${c}" href="#${id}"><span class="tile-ic">${icon(ic)}</span><span class="tile-tx"><b>${esc(a)}</b><small>${esc(b)}</small></span>${icon('right')}</a>`).join('')}</div>` : ''}
       <div class="dash3">
         <div class="card dash"><h3>${esc(t("Today's tasks"))}<span class="sp"></span>${tasksList ? `<a class="more-link" href="#lists">${esc(t('See all'))} →</a>` : ''}</h3>
@@ -241,6 +242,7 @@ V.today = {
       </div>`;
 
     UI.bindChecks(el);
+    Bills.bind(el, null);
     el.querySelector('#task-add').onsubmit = (e) => {
       e.preventDefault(); const v = e.target.querySelector('input').value.trim(); if (!v) return;
       const l = specialList('today', t("Today's tasks"));

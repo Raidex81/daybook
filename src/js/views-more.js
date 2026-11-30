@@ -408,6 +408,8 @@ V.settings = {
       <div class="card"><h2>${esc(t('Save a copy'))}</h2><p class="small muted">${esc(t('Yliop saves as you type and keeps a daily backup of the last 14 days. You can also save your whole diary to a file and open it on another computer.'))}</p>
         <div class="row"><button class="btn" data-export>${icon('down')}${esc(t('Save a copy'))}</button><button class="btn" data-import>${esc(t('Open a copy'))}</button><button class="btn ghost" data-backups>${esc(t('Automatic backups'))}</button></div></div>
       <div class="card" id="gcal-card"><h2>${icon('calendar')} Google Calendar</h2>${gcalCard()}</div>
+      <div class="card"><h2>${esc(t('Reminders'))}</h2><p class="small muted">${esc(t('Payment reminders appear as computer notifications while Yliop is open. Opening it when the computer starts makes sure you get them.'))}</p>
+        <label class="choice"><input type="checkbox" id="s-autostart">${esc(t('Open Yliop when the computer starts (minimised)'))}</label></div>
       <div class="card"><h2>${esc(t('Updates'))}</h2><p class="small muted" id="upd-text">${esc(updText())}</p>
         <div class="row"><button class="btn" data-upd-check>${icon('sync')}${esc(t('Check for updates'))}</button>${['ready', 'manual'].includes(Updates.get().state) ? `<button class="btn pri" data-upd-go>${esc(Updates.get().state === 'ready' ? t('Restart and update') : t('Download'))}</button>` : ''}</div></div>
       <div class="card"><h2>${esc(t('Start again'))}</h2><button class="btn" data-setup>${esc(t('Run the welcome setup again'))}</button> <span class="small muted" id="ver"></span></div>
@@ -428,6 +430,8 @@ V.settings = {
     el.querySelector('[data-backups]').onclick = () => window.daybook.openBackups();
     el.querySelector('[data-setup]').onclick = () => { save({ setupDone: false }); };
     bindGcal(el);
+    const as = el.querySelector('#s-autostart');
+    if (window.daybook.autoStart) { window.daybook.autoStart.get().then(on => { as.checked = !!on; }).catch(() => { as.disabled = true; }); as.onchange = () => window.daybook.autoStart.set(as.checked); } else as.disabled = true;
     el.querySelector('[data-upd-check]').onclick = () => { const p = el.querySelector('#upd-text'); p.textContent = t('Checking…'); Updates.check().then(() => { const q = el.querySelector('#upd-text'); if (q) q.textContent = updText(); }); };
     const ug = el.querySelector('[data-upd-go]'); if (ug) ug.onclick = () => window.daybook.installUpdate();
     window.daybook.info().then(i => { const v = el.querySelector('#ver'); if (v) v.textContent = 'Yliop ' + i.version; }).catch(() => {});

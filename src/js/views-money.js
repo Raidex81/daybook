@@ -76,6 +76,7 @@ V.money = {
           </div>
         </div>
         <div class="stack">
+          ${Bills.card(w, ro)}
           <div class="card"><h3>${esc(t('By category'))}</h3>
             ${cats.length ? `<div class="bars">${cats.map(([c, v]) => `<div class="b" style="--c:${colorOf(c)}"><span>${esc(c)}</span><span class="track"><span class="fill" style="width:${Math.max(3, v / maxCat * 100)}%;display:block"></span></span><span class="num">${esc(money(v))}</span></div>`).join('')}</div>` : `<p class="muted">${esc(t('Your spending by category shows here.'))}</p>`}
           </div>
@@ -111,6 +112,7 @@ V.money = {
       U.toast(t('Entry deleted'), { label: t('Undo'), run: () => Store.update(w.id, d => d.entries.push(removed)) });
     });
     el.querySelector('[data-csv]').onclick = () => exportExpenses(w);
+    Bills.bind(el, w.id);
 
     // 6-month column chart, drawn at real size.
     const fig = el.querySelector('#mfig'), svg = fig.querySelector('svg');

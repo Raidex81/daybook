@@ -530,7 +530,32 @@ I18N.dict.pt = {
   "Files from Google Calendar open in your web browser. Files you add here also go to Google Calendar.": "Os ficheiros do Google Calendar abrem no navegador. Os que adicionas aqui também vão para o Google Calendar.",
   "To send attachments to Google Calendar, connect again once.": "Para enviar anexos para o Google Calendar, volta a ligar uma vez.",
   "Connect again": "Voltar a ligar",
-  "Yliop {v} is ready. It installs by itself when you close Yliop.": "O Yliop {v} está pronto. Instala-se sozinho quando fechares o Yliop."
+  "Yliop {v} is ready. It installs by itself when you close Yliop.": "O Yliop {v} está pronto. Instala-se sozinho quando fechares o Yliop.",
+  "Car payment, rent, money for the kids… Yliop reminds you every month until it is paid.": "Prestação do carro, renda, pensão dos filhos… O Yliop lembra-te todos os meses até estar pago.",
+  "Deleted": "Eliminado",
+  "If that day is a Saturday or Sunday, the reminder starts on the Friday before (like most paydays). Yliop reminds you every day until you mark it as paid.": "Se esse dia calhar a um sábado ou domingo, o lembrete começa na sexta-feira anterior (como a maioria dos dias de pagamento do salário). O Yliop lembra-te todos os dias até marcares como pago.",
+  "It is added to your expenses.": "Fica registado nas tuas despesas.",
+  "Mark as paid": "Marcar como pago",
+  "Minimum {x}. Write what you actually paid.": "Mínimo de {x}. Escreve o valor que pagaste.",
+  "Monthly payment": "Pagamento mensal",
+  "Monthly payments": "Pagamentos mensais",
+  "New monthly payment": "Novo pagamento mensal",
+  "Next: {d}": "Próximo: {d}",
+  "Open Yliop when the computer starts (minimised)": "Abrir o Yliop quando o computador liga (minimizado)",
+  "Paid": "Pago",
+  "Paid: {x}": "Pago: {x}",
+  "Payment reminders appear as computer notifications while Yliop is open. Opening it when the computer starts makes sure you get them.": "Os lembretes de pagamento aparecem como notificações no computador enquanto o Yliop está aberto. Abri-lo quando o computador liga garante que os recebes.",
+  "Payments to make": "Pagamentos por fazer",
+  "Remind me from day": "Lembrar a partir do dia",
+  "Reminders": "Lembretes",
+  "That is less than the minimum of {x}. Save anyway?": "Isso é menos do que o mínimo de {x}. Guardar mesmo assim?",
+  "This is a minimum — I may pay more": "É um valor mínimo — posso pagar mais",
+  "To pay": "Por pagar",
+  "To pay: {n}": "Por pagar: {n}",
+  "Yliop now opens when the computer starts, so it can remind you.": "O Yliop passa a abrir quando o computador liga, para te poder lembrar.",
+  "at least {x}": "pelo menos {x}",
+  "e.g. Car payment, Rent": "ex.: Prestação do carro, Renda",
+  "{a} for {m}. Open Yliop and tap “Paid” when it is done.": "{a} de {m}. Abre o Yliop e toca em “Pago” quando estiver feito."
 };
 
 I18N.content.pt = {

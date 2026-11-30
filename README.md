@@ -24,6 +24,12 @@ Yliop runs on Windows (Electron). All data is saved on the computer first, so it
 | Settings | Name, language, currency and categories (you write them once). Choose your sections, keyboard or pen, colour and theme. Backups |
 | Welcome guide | How to open Yliop, how to save a copy, and the two ways to use it |
 
+## Monthly payments and reminders
+
+In **Expenses › Monthly payments** you add what you pay every month (car payment, rent, child support…): the amount, whether it's a minimum, the category and the day it falls due. If that day is a Saturday or Sunday, it moves to the Friday before, like most paydays.
+
+From that day on, the payment shows at the top of **Today** and Yliop sends a computer notification once a day until you tap **Paid**. Paying asks for the amount and date and adds the expense to the wallet. **Settings › Reminders** opens Yliop (minimised) when Windows starts, so the reminders always arrive; it switches on by itself when you add your first monthly payment.
+
 ## Run it on your computer
 
 1. Install **Node.js 20 or newer** from nodejs.org.
