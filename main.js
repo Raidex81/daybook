@@ -257,7 +257,7 @@ function widgetPrefs() { try { return JSON.parse(fs.readFileSync(WIDGET_FILE(), 
 function saveWidgetPrefs(patch) { const p = Object.assign(widgetPrefs(), patch); try { writeAtomic(WIDGET_FILE(), JSON.stringify(p)); } catch {} return p; }
 function openWidget() {
   if (widget && !widget.isDestroyed()) { widget.showInactive(); return; }
-  const p = widgetPrefs(), W = 330, H = 380;
+  const p = widgetPrefs(), W = 350, H = 480;
   const area = screen.getPrimaryDisplay().workArea;
   let x = Number.isFinite(p.x) ? p.x : area.x + area.width - W - 24, y = Number.isFinite(p.y) ? p.y : area.y + 24;
   // Back on screen if the monitor it was on is gone.

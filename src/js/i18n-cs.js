@@ -591,7 +591,14 @@ I18N.dict.cs = {
   "days": "dní",
   "months": "měsíců",
   "weeks": "týdnů",
-  "years": "let"
+  "years": "let",
+  "Now": "Teď",
+  "day": "den",
+  "d": "d",
+  "hours": "hodin",
+  "in {x}": "za {x}",
+  "Widget theme": "Motiv widgetu",
+  "Next up": "Nejbližší"
 };
 
 I18N.content.cs = {

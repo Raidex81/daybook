@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="pt">
+<html lang="pt" data-theme="neon">
 <head>
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self' data:">
@@ -7,11 +7,17 @@
 <link rel="stylesheet" href="css/widget.css">
 </head>
 <body>
-<div class="wg">
-  <header class="drag"><span class="logo"></span><b id="wg-title">Yliop</b><span class="sp"></span><button id="wg-open" class="nodrag" title="Open Yliop">↗</button><button id="wg-hide" class="nodrag" title="Hide">×</button></header>
+<div class="wg" id="wg">
+  <div class="grid-bg" aria-hidden="true"></div>
+  <header class="drag">
+    <div class="brand"><svg class="core" viewBox="0 0 1024 1024" aria-hidden="true"><g stroke-linecap="round" fill="none" stroke-width="130"><path d="M280 240 L512 500" stroke="var(--a1)"/><path d="M744 240 L512 500" stroke="var(--a2)"/><path d="M512 500 L512 800" stroke="var(--a2)"/></g><circle cx="512" cy="500" r="70" fill="#fff"/></svg><span id="wg-title">A SEGUIR</span></div>
+    <div class="clock"><b id="wg-time">--:--</b><small id="wg-date"></small></div>
+    <div class="ctl nodrag"><button id="wg-open" title="Open Yliop" aria-label="Open Yliop">↗</button><button id="wg-hide" title="Hide" aria-label="Hide">✕</button></div>
+  </header>
+  <section id="wg-hero" class="hero" hidden></section>
   <ul id="wg-list"></ul>
-  <p id="wg-empty" hidden></p>
-  <footer id="wg-foot"></footer>
+  <p id="wg-empty" class="empty" hidden></p>
+  <footer><span class="dot" aria-hidden="true"></span><span id="wg-foot"></span></footer>
 </div>
 <script src="js/widget.js"></script>
 </body>

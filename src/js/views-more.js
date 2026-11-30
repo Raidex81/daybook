@@ -412,7 +412,8 @@ V.settings = {
         <label class="choice"><input type="checkbox" id="s-autostart">${esc(t('Open Yliop when the computer starts (minimised)'))}</label>
         <h3 style="margin-top:14px">${esc(t('Desktop widget'))}</h3><p class="small muted">${esc(t('A small window on your desktop with the next payments, events and tasks, and when. Drag it by the top bar to move it.'))}</p>
         <label class="choice"><input type="checkbox" id="s-widget">${esc(t('Show the widget on the desktop'))}</label>
-        <label class="choice"><input type="checkbox" id="s-widget-top">${esc(t('Keep it above other windows'))}</label></div>
+        <label class="choice"><input type="checkbox" id="s-widget-top">${esc(t('Keep it above other windows'))}</label>
+        <label class="f" style="margin-top:10px">${esc(t('Widget theme'))}</label><div class="wthemes">${WidgetFeed.THEMES.map(([id, name, a1, a2, bg]) => `<button class="wtheme ${(s.widgetTheme || 'neon') === id ? 'on' : ''}" data-wtheme="${id}" style="--a1:${a1};--a2:${a2};--bg:${bg}" aria-label="${esc(name)}"><span></span>${esc(name)}</button>`).join('')}</div></div>
       <div class="card"><h2>${esc(t('Updates'))}</h2><p class="small muted" id="upd-text">${esc(updText())}</p>
         <div class="row"><button class="btn" data-upd-check>${icon('sync')}${esc(t('Check for updates'))}</button>${['ready', 'manual'].includes(Updates.get().state) ? `<button class="btn pri" data-upd-go>${esc(Updates.get().state === 'ready' ? t('Restart and update') : t('Download'))}</button>` : ''}</div></div>
       <div class="card"><h2>${esc(t('Start again'))}</h2><button class="btn" data-setup>${esc(t('Run the welcome setup again'))}</button> <span class="small muted" id="ver"></span></div>
@@ -439,6 +440,7 @@ V.settings = {
       window.daybook.widget.get().then(show).catch(() => {});
       const setW = () => window.daybook.widget.set({ on: wgOn.checked, top: wgTop.checked }).then((st) => { show(st); if (st.on) WidgetFeed.push(); });
       wgOn.onchange = setW; wgTop.onchange = setW;
+      el.querySelectorAll('[data-wtheme]').forEach(x => x.onclick = () => { save({ widgetTheme: x.dataset.wtheme }); WidgetFeed.push(); });
     } else { wgOn.disabled = true; wgTop.disabled = true; }
     const as = el.querySelector('#s-autostart');
     if (window.daybook.autoStart) { window.daybook.autoStart.get().then(on => { as.checked = !!on; }).catch(() => { as.disabled = true; }); as.onchange = () => { Store.setSettings({ autoStartSet: true }); window.daybook.autoStart.set(as.checked); }; } else as.disabled = true;

@@ -585,7 +585,14 @@ I18N.dict.pt = {
   "days": "dias",
   "months": "meses",
   "weeks": "semanas",
-  "years": "anos"
+  "years": "anos",
+  "Now": "Agora",
+  "day": "dia",
+  "d": "d",
+  "hours": "horas",
+  "in {x}": "em {x}",
+  "Widget theme": "Tema do widget",
+  "Next up": "Próximo"
 };
 
 I18N.content.pt = {
