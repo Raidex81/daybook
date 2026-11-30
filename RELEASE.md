@@ -33,7 +33,7 @@ The tag must match the version in `package.json` (`v` + version).
 
 ## What users see
 
-- **Windows:** Yliop checks for updates when it starts and every 6 hours. It downloads in the background and shows **"Yliop 1.0.1 is ready to install — Restart and update"**. If the user ignores it, the update installs the next time they close the app.
+- **Windows:** Yliop checks for updates when it starts and every 6 hours. It downloads in the background and shows **"Yliop 1.0.1 is ready. It installs by itself when you close Yliop."** with a **Restart and update** button. Either way the installer runs silently (no setup window to click through) and Yliop opens again on the new version. Versions before 1.4.1 opened the setup window when the button was clicked; closing the app instead installs silently.
 - **macOS:** the builds are unsigned, so the Mac can't update itself. Yliop shows **"Yliop 1.0.1 is available — Download"**, which opens the release page so they can download the new `.dmg` and drag it into Applications.
 - **Settings › Updates** shows the version and has a **Check for updates** button.
 

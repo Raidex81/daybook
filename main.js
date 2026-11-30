@@ -270,7 +270,10 @@ async function checkForUpdates(manual) {
 }
 handle('update:check', () => checkForUpdates(true));
 handle('update:get', () => updateState);
-handle('update:install', () => { if (autoUpdater && updateState.state === 'ready') setImmediate(() => autoUpdater.quitAndInstall(false, true)); else shell.openExternal(RELEASES); return true; });
+// quitAndInstall(isSilent, isForceRunAfter): silent, so the installer's own window never appears and
+// nobody has to click through it again; then Yliop opens by itself on the new version (same as Riftgate).
+// If the person never clicks, electron-updater installs it silently when Yliop is closed.
+handle('update:install', () => { if (autoUpdater && updateState.state === 'ready') setImmediate(() => autoUpdater.quitAndInstall(true, true)); else shell.openExternal(RELEASES); return true; });
 
 // ---------- Google Calendar ----------
 const google = require('./google');

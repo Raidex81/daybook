@@ -529,7 +529,8 @@ I18N.dict.pt = {
   "Could not open the file.": "Não foi possível abrir o ficheiro.",
   "Files from Google Calendar open in your web browser. Files you add here also go to Google Calendar.": "Os ficheiros do Google Calendar abrem no navegador. Os que adicionas aqui também vão para o Google Calendar.",
   "To send attachments to Google Calendar, connect again once.": "Para enviar anexos para o Google Calendar, volta a ligar uma vez.",
-  "Connect again": "Voltar a ligar"
+  "Connect again": "Voltar a ligar",
+  "Yliop {v} is ready. It installs by itself when you close Yliop.": "O Yliop {v} está pronto. Instala-se sozinho quando fechares o Yliop."
 };
 
 I18N.content.pt = {

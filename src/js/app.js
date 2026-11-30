@@ -194,7 +194,7 @@
     const show = upd.state === 'ready' || upd.state === 'manual';
     bar.hidden = !show || !Store.settings().setupDone;
     if (!show) return;
-    bar.innerHTML = `${U.icon('sync')}<span>${esc(upd.state === 'ready' ? t('Yliop {v} is ready to install.', { v: upd.version }) : t('Yliop {v} is available.', { v: upd.version }))}</span><span class="sp"></span>
+    bar.innerHTML = `${U.icon('sync')}<span>${esc(upd.state === 'ready' ? t('Yliop {v} is ready. It installs by itself when you close Yliop.', { v: upd.version }) : t('Yliop {v} is available.', { v: upd.version }))}</span><span class="sp"></span>
       <button class="btn pri" data-upd>${esc(upd.state === 'ready' ? t('Restart and update') : t('Download'))}</button><button class="icon-btn" data-upd-x aria-label="${esc(t('Close'))}">×</button>`;
     bar.querySelector('[data-upd]').onclick = () => window.daybook.installUpdate();
     bar.querySelector('[data-upd-x]').onclick = () => { bar.dataset.closed = upd.version; bar.hidden = true; };

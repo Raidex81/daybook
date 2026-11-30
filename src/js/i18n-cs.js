@@ -535,7 +535,8 @@ I18N.dict.cs = {
   "Could not open the file.": "Soubor se nepodařilo otevřít.",
   "Files from Google Calendar open in your web browser. Files you add here also go to Google Calendar.": "Soubory z Google Kalendáře se otevřou v prohlížeči. Soubory, které přidáš tady, se pošlou i do Google Kalendáře.",
   "To send attachments to Google Calendar, connect again once.": "Aby se přílohy posílaly do Google Kalendáře, připoj se ještě jednou.",
-  "Connect again": "Připojit znovu"
+  "Connect again": "Připojit znovu",
+  "Yliop {v} is ready. It installs by itself when you close Yliop.": "Yliop {v} je připraven. Nainstaluje se sám, až Yliop zavřeš."
 };
 
 I18N.content.cs = {

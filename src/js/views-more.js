@@ -470,7 +470,7 @@ function bindGcal(el) {
 
 function updText() {
   const u = Updates.get();
-  return ({ checking: t('Checking…'), latest: t('You have the latest version.'), downloading: t('Downloading version {v}… {p}%', { v: u.version || '', p: u.percent || 0 }), ready: t('Yliop {v} is ready to install.', { v: u.version }), manual: t('Yliop {v} is available.', { v: u.version }), error: t('Could not check for updates: {e}', { e: u.message || '' }), pending: t('A new version is being prepared. Try again in a few minutes.'), offline: t('No internet connection. Yliop will check again later.'), dev: t('Updates work in the installed app, not in development mode.') }[u.state]) || t('Yliop checks for updates when it starts.');
+  return ({ checking: t('Checking…'), latest: t('You have the latest version.'), downloading: t('Downloading version {v}… {p}%', { v: u.version || '', p: u.percent || 0 }), ready: t('Yliop {v} is ready. It installs by itself when you close Yliop.', { v: u.version }), manual: t('Yliop {v} is available.', { v: u.version }), error: t('Could not check for updates: {e}', { e: u.message || '' }), pending: t('A new version is being prepared. Try again in a few minutes.'), offline: t('No internet connection. Yliop will check again later.'), dev: t('Updates work in the installed app, not in development mode.') }[u.state]) || t('Yliop checks for updates when it starts.');
 }
 
 // ---------- WELCOME GUIDE ----------
