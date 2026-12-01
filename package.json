@@ -1,7 +1,7 @@
 {
   "name": "daybook",
   "productName": "Yliop",
-  "version": "1.9.3",
+  "version": "1.9.4",
   "description": "Yliop — your life in one place: plans, routines, expenses, menus, lists and notes, shared with the people you choose.",
   "main": "main.js",
   "author": "Alfredo",
@@ -13,8 +13,8 @@
     "release": "electron-builder --win --publish always"
   },
   "devDependencies": {
-    "electron": "^44.4.3",
-    "electron-builder": "^26.0.12"
+    "electron": "45.5.0",
+    "electron-builder": "26.18.0"
   },
   "build": {
     "appId": "app.daybook.diary",
@@ -35,7 +35,12 @@
       }
     ],
     "protocols": [
-      { "name": "Yliop", "schemes": ["yliop"] }
+      {
+        "name": "Yliop",
+        "schemes": [
+          "yliop"
+        ]
+      }
     ],
     "win": {
       "target": [
@@ -74,6 +79,6 @@
   },
   "homepage": "https://github.com/Raidex81/daybook",
   "dependencies": {
-    "electron-updater": "^6.6.2"
+    "electron-updater": "6.8.11"
   }
 }
