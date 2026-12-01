@@ -682,7 +682,10 @@ I18N.dict.cs = {
   "This link is not from Yliop.": "Tento odkaz není od Yliopu.",
   "Too many emails were sent. Wait a little and try again.": "Bylo odesláno příliš mnoho e-mailů. Chvíli počkej a zkus to znovu.",
   "Type the email of your Yliop account. We'll send you a link to choose a new password.": "Zadej e-mail svého účtu Yliop. Pošleme ti odkaz pro zvolení nového hesla.",
-  "Too many searches. Try again in an hour.": "Příliš mnoho hledání. Zkus to znovu za hodinu."
+  "Too many searches. Try again in an hour.": "Příliš mnoho hledání. Zkus to znovu za hodinu.",
+  "Choose a month": "Vybrat měsíc",
+  "Previous year": "Předchozí rok",
+  "Next year": "Další rok"
 };
 
 I18N.content.cs = {

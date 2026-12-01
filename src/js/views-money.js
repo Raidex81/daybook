@@ -45,8 +45,9 @@ V.money = {
         <button class="icon-btn" data-new-w title="${esc(t('New wallet'))}" aria-label="${esc(t('New wallet'))}">${icon('plus')}</button>
         ${UI.shareBadge(w)}<span class="sp"></span>
         <button class="icon-btn" data-mm="-1" aria-label="${esc(t('Previous month'))}">${icon('left')}</button>
-        <strong style="min-width:150px;text-align:center">${esc(U.monthName(mm - 1))} ${yy}</strong>
+        <button class="btn month-pick" data-mpick aria-haspopup="dialog" title="${esc(t('Choose a month'))}">${icon('calendar')}<strong>${esc(U.monthName(mm - 1))} ${yy}</strong><span aria-hidden="true">▾</span></button>
         <button class="icon-btn" data-mm="1" aria-label="${esc(t('Next month'))}">${icon('right')}</button>
+        ${moneyMonth !== Q.monthKey() ? `<button class="btn ghost small" data-mnow>${esc(t('This month'))}</button>` : ''}
         ${Store.mine(w) ? UI.shareBtn(w) : ''}
         <button class="icon-btn" data-csv title="${esc(t('Export for Excel / Google Sheets'))}" aria-label="${esc(t('Export'))}">${icon('down')}</button>
         ${Store.mine(w) ? `<button class="icon-btn" data-edit-w title="${esc(t('Rename or delete wallet'))}" aria-label="${esc(t('Edit'))}">${icon('edit')}</button>` : UI.delBtn(w)}
@@ -68,7 +69,7 @@ V.money = {
             </div>
             <div class="add-row"><input class="i" name="note" maxlength="140" placeholder="${esc(t('What was it? (optional)'))}"><button class="btn pri">${icon('plus')}${esc(t('Add'))}</button></div>
           </form>`}
-          <div class="card"><h3>${esc(t('This month'))}<span class="sp"></span><span class="pill">${esc(tn(entries.length, 'entry', 'entries'))}</span></h3>
+          <div class="card"><h3>${esc(moneyMonth === Q.monthKey() ? t('This month') : U.monthName(mm - 1) + ' ' + yy)}<span class="sp"></span><span class="pill">${esc(tn(entries.length, 'entry', 'entries'))}</span></h3>
             ${entries.length ? `<div class="scroll"><table class="t"><thead><tr><th>${esc(t('Date'))}</th><th>${esc(t('Category'))}</th><th>${esc(t('Note'))}</th><th class="num">${esc(t('Amount'))}</th><th></th></tr></thead><tbody>
               ${entries.map(e => `<tr><td>${esc(U.fmtDate(e.date, { day: 'numeric', month: 'short' }))}</td><td><span class="pill" style="border-color:${colorOf(e.category)}">${esc(e.category)}</span></td><td>${esc(e.note || '')}${e.by ? ` <span class="small muted">· ${esc(e.by)}</span>` : ''}</td>
                 <td class="num ${e.type === 'in' ? 'amt-in' : 'amt-out'}">${e.type === 'in' ? '+' : '−'}${esc(money(e.amount))}</td><td>${ro ? '' : `<button class="icon-btn" data-rm-e="${esc(e.id)}" aria-label="${esc(t('Delete'))}">${icon('trash')}</button>`}</td></tr>`).join('')}
@@ -86,6 +87,9 @@ V.money = {
 
     el.querySelectorAll('[data-w]').forEach(b => b.onclick = () => { walletSel = b.dataset.w; V.money.render(el); });
     el.querySelectorAll('[data-mm]').forEach(b => b.onclick = () => { const d = new Date(yy, mm - 1 + Number(b.dataset.mm), 1); moneyMonth = Q.monthKey(d); V.money.render(el); });
+    const goMonth = (k) => { moneyMonth = k; V.money.render(el); };
+    const mnow = el.querySelector('[data-mnow]'); if (mnow) mnow.onclick = () => goMonth(Q.monthKey());
+    el.querySelector('[data-mpick]').onclick = () => pickMonth(w, moneyMonth, goMonth);
     el.querySelectorAll('[data-type]').forEach(b => b.onclick = () => { entryType = b.dataset.type; V.money.render(el); });
     el.querySelector('[data-new-w]').onclick = () => promptText(t('New wallet'), t('e.g. Household, Holidays, Kids'), '', (v) => { const n = Store.create('wallet', v, { budget: 0, entries: [], order: ws.length }); walletSel = n.id; });
     const ew = el.querySelector('[data-edit-w]');
@@ -124,15 +128,46 @@ V.money = {
       const y = (v) => H - padB - (v / max) * (H - padB - padT);
       svg.innerHTML = `<line x1="0" x2="${W}" y1="${H - padB}" y2="${H - padB}" stroke="var(--line)" stroke-width="1"/>` + months.map((m, i) => {
         const cx = gw * i + gw / 2;
-        return `<rect x="${cx - bw - 2}" y="${y(m.out)}" width="${bw}" height="${H - padB - y(m.out)}" rx="5" fill="#e5534b"><title>${U.esc(U.money(m.out))}</title></rect>
+        return `<g data-goto="${m.k}" class="mbar${m.k === moneyMonth ? ' on' : ''}"><rect class="mbar-hit" x="${gw * i + 2}" y="0" width="${gw - 4}" height="${H}" rx="8"/><rect x="${cx - bw - 2}" y="${y(m.out)}" width="${bw}" height="${H - padB - y(m.out)}" rx="5" fill="#e5534b"><title>${U.esc(U.money(m.out))}</title></rect>
           <rect x="${cx + 2}" y="${y(m.inc)}" width="${bw}" height="${H - padB - y(m.inc)}" rx="5" fill="var(--leaf)"><title>${U.esc(U.money(m.inc))}</title></rect>
           <text x="${cx}" y="${H - 8}" text-anchor="middle" font-size="12" fill="var(--ink2)">${U.esc(U.monthName(m.d.getMonth(), 'short').replace('.', ''))}</text>
-          ${W > 420 && m.out ? `<text x="${cx - bw / 2 - 2}" y="${y(m.out) - 5}" text-anchor="middle" font-size="10.5" fill="var(--ink2)">${Math.round(m.out)}</text>` : ''}`;
+          ${W > 420 && m.out ? `<text x="${cx - bw / 2 - 2}" y="${y(m.out) - 5}" text-anchor="middle" font-size="10.5" fill="var(--ink2)">${Math.round(m.out)}</text>` : ''}</g>`;
       }).join('');
     };
+    svg.onclick = (e) => { const r = e.target.closest('[data-goto]'); if (r && r.dataset.goto !== moneyMonth) { moneyMonth = r.dataset.goto; V.money.render(el); } };
     const ro2 = new ResizeObserver(draw); ro2.observe(fig); draw();
   }
 };
+
+// Month picker: a year at a time, with what was spent and earned in each month.
+function pickMonth(w, current, done) {
+  const { esc, icon } = U;
+  const now = Q.monthKey();
+  const years = (w.data.entries || []).map(e => Number(String(e.date).slice(0, 4))).filter(Boolean);
+  const minY = Math.min(new Date().getFullYear(), ...years), maxY = Math.max(new Date().getFullYear() + 1, ...years);
+  let year = Number(current.slice(0, 4));
+  const paint = (c) => {
+    const cells = Array.from({ length: 12 }, (_, i) => {
+      const k = `${year}-${U.pad(i + 1)}`, tot = monthTotals(w, k), has = tot.out || tot.inc;
+      return `<button type="button" class="mp-cell${k === current ? ' on' : ''}${k === now ? ' now' : ''}${has ? '' : ' empty'}" data-k="${k}">
+        <b>${esc(U.monthName(i))}</b>${has ? `<span class="mp-out">−${esc(U.money(tot.out))}</span>${tot.inc ? `<span class="mp-in">+${esc(U.money(tot.inc))}</span>` : ''}` : `<span class="small muted">—</span>`}</button>`;
+    }).join('');
+    c.querySelector('#mp-year').textContent = year;
+    c.querySelector('[data-y="-1"]').disabled = year <= minY;
+    c.querySelector('[data-y="1"]').disabled = year >= maxY;
+    c.querySelector('#mp-grid').innerHTML = cells;
+    c.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { U.closeModal(); done(b.dataset.k); });
+  };
+  U.modal(`<h2>${esc(t('Choose a month'))}</h2>
+    <div class="row mp-head"><button type="button" class="icon-btn" data-y="-1" aria-label="${esc(t('Previous year'))}">${icon('left')}</button><strong id="mp-year"></strong><button type="button" class="icon-btn" data-y="1" aria-label="${esc(t('Next year'))}">${icon('right')}</button></div>
+    <div class="mp-grid" id="mp-grid"></div>
+    <div class="row end"><button type="button" class="btn" data-now>${esc(t('This month'))}</button><button type="button" class="btn" data-x>${esc(t('Close'))}</button></div>`, (c) => {
+    c.querySelectorAll('[data-y]').forEach(b => b.onclick = () => { year += Number(b.dataset.y); paint(c); });
+    c.querySelector('[data-now]').onclick = () => { U.closeModal(); done(now); };
+    c.querySelector('[data-x]').onclick = U.closeModal;
+    paint(c);
+  });
+}
 
 function promptText(title, placeholder, value, done, type = 'text') {
   const { esc } = U;

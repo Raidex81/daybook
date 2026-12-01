@@ -676,7 +676,10 @@ I18N.dict.pt = {
   "This link is not from Yliop.": "Este link não é do Yliop.",
   "Too many emails were sent. Wait a little and try again.": "Foram enviados demasiados emails. Espera um pouco e tenta outra vez.",
   "Type the email of your Yliop account. We'll send you a link to choose a new password.": "Escreve o email da tua conta Yliop. Enviamos-te um link para escolheres uma nova palavra-passe.",
-  "Too many searches. Try again in an hour.": "Demasiadas pesquisas. Tenta outra vez daqui a uma hora."
+  "Too many searches. Try again in an hour.": "Demasiadas pesquisas. Tenta outra vez daqui a uma hora.",
+  "Choose a month": "Escolher o mês",
+  "Previous year": "Ano anterior",
+  "Next year": "Ano seguinte"
 };
 
 I18N.content.pt = {
