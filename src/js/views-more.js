@@ -310,7 +310,7 @@ V.people = {
           else await Cloud.signIn(d.get('email'), d.get('pw'));
         } catch (err) { msg.textContent = err.message; }
       };
-      el.querySelector('[data-forgot]').onclick = async () => { const em = f.email.value; if (!em) { msg.textContent = t('Type your email first.'); return; } try { await Cloud.resetPassword(em); msg.textContent = t('If that email has an account, a reset link is on its way.'); } catch (err) { msg.textContent = err.message; } };
+      el.querySelector('[data-forgot]').onclick = () => Recover.start(f.email.value);
       return;
     }
     const people = Cloud.getPeople();
@@ -327,7 +327,7 @@ V.people = {
       </div><div class="stack">
       <div class="card"><h2>${esc(t('Account'))}</h2><p><b>${esc(u.name || Store.settings().name)}</b><br><span class="muted">${esc(u.email)}</span></p>
         <p class="small muted">${esc(Cloud.status() === 'error' ? t('Sync problem: {e}', { e: Cloud.statusMsg() }) : Cloud.statusMsg() ? t('Last synced at {t}', { t: Cloud.statusMsg() }) : '')}</p>
-        <div class="row"><button class="btn" data-sync>${icon('sync')}${esc(t('Sync now'))}</button><button class="btn" data-rename>${esc(t('Change name'))}</button><button class="btn ghost danger" data-out>${esc(t('Sign out'))}</button></div></div></div></div>`;
+        <div class="row"><button class="btn" data-sync>${icon('sync')}${esc(t('Sync now'))}</button><button class="btn" data-rename>${esc(t('Change name'))}</button><button class="btn" data-chpw>${icon('lock')}${esc(t('Change password'))}</button><button class="btn ghost danger" data-out>${esc(t('Sign out'))}</button></div></div></div></div>`;
     el.querySelector('#addp').onsubmit = async (e) => {
       e.preventDefault(); const m = el.querySelector('#addp-msg'); const v = e.target.querySelector('input').value.trim();
       m.textContent = t('One moment…');
@@ -336,6 +336,7 @@ V.people = {
     el.querySelectorAll('[data-rmp]').forEach(b => b.onclick = async () => { if (await U.ask(t('Remove this person?'), t('Things you already shared stay shared until you unshare them.'), t('Remove'))) { await Cloud.removePerson(b.dataset.rmp); V.people.render(el); } });
     el.querySelectorAll('[data-leave]').forEach(b => b.onclick = async () => { if (await U.ask(t('Leave this shared item?'), t('It disappears from your diary. The owner keeps it.'), t('Leave'))) await Cloud.leave(b.dataset.leave); });
     el.querySelector('[data-sync]').onclick = () => Cloud.syncNow();
+    el.querySelector('[data-chpw]').onclick = () => Recover.change();
     el.querySelector('[data-rename]').onclick = () => promptText(t('Change name'), '', u.name || Store.settings().name, async (v) => { try { await Cloud.setDisplayName(v); V.people.render(el); } catch (err) { U.toast(err.message); } });
     el.querySelector('[data-out]').onclick = async () => { if (await U.ask(t('Sign out?'), t('Your own things stay on this computer. Things others shared with you are removed until you sign in again.'), t('Sign out'))) Cloud.signOut(); };
   }

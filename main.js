@@ -25,7 +25,22 @@ const STARTED_HIDDEN = process.argv.includes('--hidden');
 
 // One Yliop at a time. Opening it again brings the running one to the front.
 if (!app.requestSingleInstanceLock()) app.quit();
-app.on('second-instance', () => showWindow());
+app.on('second-instance', (_e, argv) => { showWindow(); takeAuthLink(argv); });
+
+// ---------- password recovery links (yliop://reset#…) ----------
+// The reset email can open Yliop directly. The link is only kept, never acted on here: the page
+// accepts it only if this Yliop asked for a reset for that same email in the last 2 hours, so a
+// link planted by someone else can't sign this computer into their account.
+let authLink = null;
+function takeAuthLink(argv) {
+  const a = (argv || []).find(x => typeof x === 'string' && /^yliop:\/\/reset\b/i.test(x));
+  if (!a || a.length > 8192) return;
+  authLink = a;
+  if (win && !win.isDestroyed() && !isLocked()) win.webContents.send('app:authlink');
+}
+takeAuthLink(process.argv);
+if (process.defaultApp) { if (process.argv.length >= 2) app.setAsDefaultProtocolClient('yliop', process.execPath, [path.resolve(process.argv[1])]); }
+else app.setAsDefaultProtocolClient('yliop');
 function showWindow(hash, action) {
   if (!win || win.isDestroyed()) return;
   if (win.isMinimized()) win.restore();
@@ -205,6 +220,20 @@ handle('session:set', (_e, session) => {
   fs.writeFileSync(SESSION_FILE(), safeStorage.encryptString(text));
   return true;
 });
+// A reset asked from this computer: { email, at }. Kept sealed for 2 hours.
+const RECOVERY_FILE = () => path.join(app.getPath('userData'), 'recovery.bin');
+const RECOVERY_MS = 2 * 60 * 60 * 1000;
+handle('auth:recoveryStart', (_e, email) => {
+  const em = String(email || '').trim().toLowerCase();
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em) || em.length > 254) return false;
+  writeAtomic(RECOVERY_FILE(), seal(JSON.stringify({ email: em, at: Date.now() }))); return true;
+});
+handle('auth:recoveryGet', () => {
+  try { const o = JSON.parse(unseal(fs.readFileSync(RECOVERY_FILE(), 'utf8'))); if (o && o.email && Date.now() - o.at < RECOVERY_MS) return { email: o.email }; } catch {}
+  return null;
+});
+handle('auth:recoveryEnd', () => { try { fs.unlinkSync(RECOVERY_FILE()); } catch {} authLink = null; return true; });
+handle('auth:takeLink', () => { const l = authLink; authLink = null; return l; });
 handle('session:clear', () => { try { fs.unlinkSync(SESSION_FILE()); } catch {} return true; });
 
 // ---------- Files ----------
@@ -367,7 +396,7 @@ handle('lock:lock', () => { if (lockCfg) unlocked = false; if (!(widgetFeed && w
 // Forgot the PIN: remove everything Yliop keeps on this PC (the diary comes back from the cloud
 // after signing in again). Nothing is opened without the PIN.
 handle('lock:reset', () => {
-  for (const f of [DATA_FILE(), SESSION_FILE(), LOCK_FILE(), path.join(app.getPath('userData'), 'google.bin')]) { try { fs.unlinkSync(f); } catch {} }
+  for (const f of [DATA_FILE(), SESSION_FILE(), LOCK_FILE(), RECOVERY_FILE(), path.join(app.getPath('userData'), 'google.bin')]) { try { fs.unlinkSync(f); } catch {} }
   try { fs.rmSync(BACKUP_DIR(), { recursive: true, force: true }); } catch {}
   app.relaunch(); app.exit(0);
   return true;

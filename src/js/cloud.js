@@ -74,7 +74,56 @@ window.Cloud = (() => {
   async function signIn(email, password) {
     await afterSignIn(await raw('/auth/v1/token?grant_type=password', { method: 'POST', body: { email, password }, auth: false }));
   }
-  async function resetPassword(email) { await raw('/auth/v1/recover', { method: 'POST', body: { email }, auth: false }); }
+  // ---------- forgotten password ----------
+  // 1) send the email; Yliop remembers which address it asked for (2 hours).
+  async function resetPassword(email) {
+    const em = String(email || '').trim().toLowerCase();
+    await raw('/auth/v1/recover?redirect_to=' + encodeURIComponent('yliop://reset'), { method: 'POST', body: { email: em }, auth: false });
+    await api.auth.recoveryStart(em);
+  }
+  // 2) the link from the email (opened by Windows, or pasted): returns a short-lived recovery session.
+  function parseLink(text) {
+    const s = String(text || '').trim();
+    const m = s.match(/(?:yliop:\/\/|https?:\/\/)\S+/i); if (!m) return null;
+    let u; try { u = new URL(m[0]); } catch { return null; }
+    const p = new URLSearchParams(u.search); new URLSearchParams(u.hash.replace(/^#/, '')).forEach((v, k) => p.set(k, v));
+    if (/^https?:$/.test(u.protocol) && /\.supabase\.co$/i.test(u.hostname) && u.origin !== base) return { error: t('This link is not from Yliop.') };
+    if (p.get('error_description') || p.get('error')) return { error: /expired|invalid/i.test(p.get('error_description') || '') ? t('This link has expired or was already used. Ask for a new one.') : (p.get('error_description') || p.get('error')) };
+    if (p.get('access_token') && p.get('type') === 'recovery') return { access_token: p.get('access_token'), refresh_token: p.get('refresh_token'), expires_in: Number(p.get('expires_in')) || 3600 };
+    const th = p.get('token_hash') || p.get('token');
+    if (th && p.get('type') === 'recovery' && /^[A-Za-z0-9_-]{6,200}$/.test(th)) return { token_hash: th };
+    return null;
+  }
+  async function openRecovery(text) {
+    const pend = await api.auth.recoveryGet();
+    if (!pend) throw new Error(t('Ask for a new reset email from this Yliop first (Forgot password?).'));
+    const l = parseLink(text);
+    if (!l) throw new Error(t("That doesn't look like the reset link. Copy the whole address."));
+    if (l.error) throw new Error(l.error);
+    let s;
+    if (l.token_hash) s = await raw('/auth/v1/verify', { method: 'POST', body: { type: 'recovery', token_hash: l.token_hash }, auth: false });
+    else {
+      const user = await raw('/auth/v1/user', { headers: { Authorization: 'Bearer ' + l.access_token }, auth: false });
+      s = { ...l, user };
+    }
+    if (!s || !s.access_token || !s.user) throw new Error(t('This link has expired or was already used. Ask for a new one.'));
+    // Only the account this Yliop asked a reset for: a link from someone else's account is refused.
+    if (String(s.user.email || '').toLowerCase() !== pend.email) throw new Error(t('This link is for a different email than the one you asked to reset.'));
+    return s;
+  }
+  // 3) the new password; then the person is signed in.
+  async function finishRecovery(s, password) {
+    await raw('/auth/v1/user', { method: 'PUT', body: { password }, headers: { Authorization: 'Bearer ' + s.access_token }, auth: false });
+    await api.auth.recoveryEnd();
+    await afterSignIn(s);
+  }
+  async function changePassword(current, password) {
+    if (!session) throw new Error(t('Not signed in'));
+    try { await raw('/auth/v1/token?grant_type=password', { method: 'POST', body: { email: session.user.email, password: current }, auth: false }); }
+    catch (e) { if (e.status === 400) throw new Error(t('The current password is wrong.')); throw e; }
+    await req('/auth/v1/user', { method: 'PUT', body: { password } });
+  }
+  const strongPassword = (p) => String(p).length >= 10 && /[A-Za-zÀ-ÿ]/.test(p) && /\d/.test(p);
   async function signOut(silent) {
     try { if (session && !silent) await raw('/auth/v1/logout', { method: 'POST' }); } catch {}
     const uid = session && session.user.id;
@@ -166,7 +215,9 @@ window.Cloud = (() => {
   async function loadPeople() { people = (await req('/rest/v1/rpc/my_people', { method: 'POST', body: {} })) || []; emit(); return people; }
   const getPeople = () => people;
   async function addPerson(email) {
-    const found = await req('/rest/v1/rpc/find_person', { method: 'POST', body: { p_email: email } });
+    let found;
+    try { found = await req('/rest/v1/rpc/find_person', { method: 'POST', body: { p_email: email } }); }
+    catch (e) { throw /too many/i.test(e.message) ? new Error(t('Too many searches. Try again in an hour.')) : e; }
     if (!found || !found.length) throw new Error(t('No Yliop account uses that email yet. Ask them to install Yliop and create an account first.'));
     await req('/rest/v1/contacts?on_conflict=owner,contact_id', { method: 'POST', headers: { Prefer: 'resolution=ignore-duplicates' }, body: { contact_id: found[0].id } });
     await loadPeople();
@@ -188,5 +239,5 @@ window.Cloud = (() => {
   }
   const personName = (id) => { const p = people.find(x => x.id === id); return p ? (p.display_name || p.email) : t('Someone'); };
 
-  return { configured, init, on, status: () => status, statusMsg: () => statusMsg, user, signUp, signIn, signOut, resetPassword, setDisplayName, syncNow, loadPeople, getPeople, addPerson, removePerson, share, unshare, leave, personName };
+  return { configured, init, on, status: () => status, statusMsg: () => statusMsg, user, signUp, signIn, signOut, resetPassword, parseLink, openRecovery, finishRecovery, changePassword, strongPassword, setDisplayName, syncNow, loadPeople, getPeople, addPerson, removePerson, share, unshare, leave, personName };
 })();

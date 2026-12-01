@@ -1,7 +1,7 @@
 {
   "name": "daybook",
   "productName": "Yliop",
-  "version": "1.9.0",
+  "version": "1.9.1",
   "description": "Yliop — your life in one place: plans, routines, expenses, menus, lists and notes, shared with the people you choose.",
   "main": "main.js",
   "author": "Alfredo",
@@ -33,6 +33,9 @@
         "from": "templates",
         "to": "templates"
       }
+    ],
+    "protocols": [
+      { "name": "Yliop", "schemes": ["yliop"] }
     ],
     "win": {
       "target": [

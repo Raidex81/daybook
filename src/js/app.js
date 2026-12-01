@@ -218,6 +218,7 @@
     go();
     if (window.daybook.getUpdate) window.daybook.getUpdate().then(st => { upd = st || upd; renderUpdate(); }).catch(() => {});
     Cloud.init().catch(err => console.warn(err));
+    if (window.Recover) Recover.boot();
     if (window.GCal) { GCal.on(() => { if (current === 'settings' && !typing()) schedule(); }); GCal.init().catch(err => console.warn(err)); }
     if (!Q.wallets().length && Store.settings().setupDone) Store.create('wallet', t('My expenses'), { budget: 0, entries: [], order: 0 });
     if (window.daybook.onNav) window.daybook.onNav((h) => { if (location.hash !== '#' + h) location.hash = h; });

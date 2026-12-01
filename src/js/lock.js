@@ -46,7 +46,7 @@ window.Lock = (() => {
         pin.value = '';
         if (r.ok) {
           clearInterval(timer); el.remove(); document.getElementById('app').removeAttribute('aria-hidden');
-          showing = null; last = Date.now(); await refresh(); resolve(); return;
+          showing = null; last = Date.now(); await refresh(); resolve(); window.dispatchEvent(new Event('yliop:unlocked')); return;
         }
         el.querySelector('.lock-card').classList.remove('shake'); void el.offsetWidth; el.querySelector('.lock-card').classList.add('shake');
         if (r.waitMs > 0) wait(r.waitMs); else msg.textContent = r.left ? t('Wrong PIN. {n} tries left before a pause.', { n: r.left }) : t('Wrong PIN.');
