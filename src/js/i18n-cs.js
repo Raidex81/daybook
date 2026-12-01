@@ -685,7 +685,28 @@ I18N.dict.cs = {
   "Too many searches. Try again in an hour.": "Příliš mnoho hledání. Zkus to znovu za hodinu.",
   "Choose a month": "Vybrat měsíc",
   "Previous year": "Předchozí rok",
-  "Next year": "Další rok"
+  "Next year": "Další rok",
+  "Search: shop, note, category, amount…": "Hledat: obchod, poznámka, kategorie, částka…",
+  "Search expenses": "Hledat výdaje",
+  "Period": "Období",
+  "All of {y}": "Celý rok {y}",
+  "All time": "Celou dobu",
+  "Between dates…": "Mezi daty…",
+  "All categories": "Všechny kategorie",
+  "Expenses and income": "Výdaje i příjmy",
+  "Only expenses": "Jen výdaje",
+  "Only income": "Jen příjmy",
+  "More filters": "Další filtry",
+  "Amount from": "Částka od",
+  "Amount up to": "Částka do",
+  "Clear filters": "Zrušit filtry",
+  "Results": "Výsledky",
+  "Change category": "Změnit kategorii",
+  "Showing the first 500. Narrow the search to see the rest.": "Zobrazeno prvních 500. Upřesni hledání, abys viděl(a) zbytek.",
+  "Nothing matches. Try other words or a longer period.": "Nic neodpovídá. Zkus jiná slova nebo delší období.",
+  "Edit everything": "Upravit vše",
+  "Category changed to {c}": "Kategorie změněna na {c}",
+  "Edit entry": "Upravit záznam"
 };
 
 I18N.content.cs = {

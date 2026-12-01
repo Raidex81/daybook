@@ -679,7 +679,28 @@ I18N.dict.pt = {
   "Too many searches. Try again in an hour.": "Demasiadas pesquisas. Tenta outra vez daqui a uma hora.",
   "Choose a month": "Escolher o mês",
   "Previous year": "Ano anterior",
-  "Next year": "Ano seguinte"
+  "Next year": "Ano seguinte",
+  "Search: shop, note, category, amount…": "Procurar: loja, nota, categoria, valor…",
+  "Search expenses": "Procurar despesas",
+  "Period": "Período",
+  "All of {y}": "Todo o ano {y}",
+  "All time": "Desde sempre",
+  "Between dates…": "Entre datas…",
+  "All categories": "Todas as categorias",
+  "Expenses and income": "Despesas e receitas",
+  "Only expenses": "Só despesas",
+  "Only income": "Só receitas",
+  "More filters": "Mais filtros",
+  "Amount from": "Valor a partir de",
+  "Amount up to": "Valor até",
+  "Clear filters": "Limpar filtros",
+  "Results": "Resultados",
+  "Change category": "Mudar a categoria",
+  "Showing the first 500. Narrow the search to see the rest.": "A mostrar os primeiros 500. Afina a pesquisa para ver os restantes.",
+  "Nothing matches. Try other words or a longer period.": "Nada corresponde. Experimenta outras palavras ou um período maior.",
+  "Edit everything": "Editar tudo",
+  "Category changed to {c}": "Categoria mudada para {c}",
+  "Edit entry": "Editar registo"
 };
 
 I18N.content.pt = {

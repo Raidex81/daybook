@@ -1,6 +1,8 @@
 // View: Expenses — wallets (shareable), monthly budget, categories and charts.
 'use strict';
 let walletSel = null, moneyMonth = null, entryType = 'out';
+// Search & filter for the entries list (kept while moving between months).
+const moneyFilter = { q: '', cat: '', type: '', scope: 'month', from: '', to: '', min: '', max: '' };
 const CAT_COLORS = ['#2f6fed', '#e8930c', '#2e9e5b', '#0f9d8a', '#e5534b', '#7c5ce6', '#d6458f', '#475569', '#b7791f', '#3a86c8', '#8a94a6'];
 
 function ensureWallet() {
@@ -69,11 +71,27 @@ V.money = {
             </div>
             <div class="add-row"><input class="i" name="note" maxlength="140" placeholder="${esc(t('What was it? (optional)'))}"><button class="btn pri">${icon('plus')}${esc(t('Add'))}</button></div>
           </form>`}
-          <div class="card"><h3>${esc(moneyMonth === Q.monthKey() ? t('This month') : U.monthName(mm - 1) + ' ' + yy)}<span class="sp"></span><span class="pill">${esc(tn(entries.length, 'entry', 'entries'))}</span></h3>
-            ${entries.length ? `<div class="scroll"><table class="t"><thead><tr><th>${esc(t('Date'))}</th><th>${esc(t('Category'))}</th><th>${esc(t('Note'))}</th><th class="num">${esc(t('Amount'))}</th><th></th></tr></thead><tbody>
-              ${entries.map(e => `<tr><td>${esc(U.fmtDate(e.date, { day: 'numeric', month: 'short' }))}</td><td><span class="pill" style="border-color:${colorOf(e.category)}">${esc(e.category)}</span></td><td>${esc(e.note || '')}${e.by ? ` <span class="small muted">· ${esc(e.by)}</span>` : ''}</td>
-                <td class="num ${e.type === 'in' ? 'amt-in' : 'amt-out'}">${e.type === 'in' ? '+' : '−'}${esc(money(e.amount))}</td><td>${ro ? '' : `<button class="icon-btn" data-rm-e="${esc(e.id)}" aria-label="${esc(t('Delete'))}">${icon('trash')}</button>`}</td></tr>`).join('')}
-            </tbody></table></div>` : `<p class="muted">${esc(t('Nothing recorded this month.'))}</p>`}
+          <div class="card" id="ecard">
+            <div class="efilter">
+              <label class="esearch">${icon('search')}<input class="i" id="f-q" type="search" placeholder="${esc(t('Search: shop, note, category, amount…'))}" value="${esc(moneyFilter.q)}" aria-label="${esc(t('Search expenses'))}"></label>
+              <select class="i" id="f-scope" aria-label="${esc(t('Period'))}">
+                <option value="month">${esc(U.monthName(mm - 1) + ' ' + yy)}</option>
+                <option value="year">${esc(t('All of {y}', { y: yy }))}</option>
+                <option value="all">${esc(t('All time'))}</option>
+                <option value="range">${esc(t('Between dates…'))}</option>
+              </select>
+              <select class="i" id="f-cat" aria-label="${esc(t('Category'))}"><option value="">${esc(t('All categories'))}</option>${allCats(w, s).map(c => `<option>${esc(c)}</option>`).join('')}</select>
+              <select class="i" id="f-type" aria-label="${esc(t('Type'))}"><option value="">${esc(t('Expenses and income'))}</option><option value="out">${esc(t('Only expenses'))}</option><option value="in">${esc(t('Only income'))}</option></select>
+              <button type="button" class="btn ghost small" id="f-more" aria-expanded="false">${esc(t('More filters'))}</button>
+            </div>
+            <div class="efilter more" id="f-morebox" hidden>
+              <label class="f">${esc(t('From'))}<input class="i" type="date" id="f-from" value="${esc(moneyFilter.from)}"></label>
+              <label class="f">${esc(t('To'))}<input class="i" type="date" id="f-to" value="${esc(moneyFilter.to)}"></label>
+              <label class="f">${esc(t('Amount from'))}<input class="i" id="f-min" inputmode="decimal" placeholder="0" value="${esc(moneyFilter.min)}"></label>
+              <label class="f">${esc(t('Amount up to'))}<input class="i" id="f-max" inputmode="decimal" placeholder="∞" value="${esc(moneyFilter.max)}"></label>
+              <button type="button" class="btn ghost small" id="f-clear">${esc(t('Clear filters'))}</button>
+            </div>
+            <div id="elist"></div>
           </div>
         </div>
         <div class="stack">
@@ -110,11 +128,44 @@ V.money = {
       Store.update(w.id, d => { (d.entries = d.entries || []).push({ id: U.uid(), ts: Date.now(), type: entryType, amount, category: f.get('category'), date: f.get('date'), note: f.get('note') || '', by }); });
       U.toast(t('Added {x}', { x: U.money(amount) }));
     };
-    el.querySelectorAll('[data-rm-e]').forEach(b => b.onclick = () => {
-      let removed;
-      Store.update(w.id, d => { const i = d.entries.findIndex(x => x.id === b.dataset.rmE); removed = d.entries.splice(i, 1)[0]; });
-      U.toast(t('Entry deleted'), { label: t('Undo'), run: () => Store.update(w.id, d => d.entries.push(removed)) });
-    });
+    // ----- entries list with search & filters -----
+    const F = moneyFilter, listEl = el.querySelector('#elist');
+    const fsel = (id, v) => { const x = el.querySelector(id); if (x) x.value = v; };
+    fsel('#f-scope', F.scope); fsel('#f-cat', F.cat); fsel('#f-type', F.type);
+    const moreBox = el.querySelector('#f-morebox'), moreBtn = el.querySelector('#f-more');
+    const showMore = (on) => { moreBox.hidden = !on; moreBtn.setAttribute('aria-expanded', String(on)); moreBtn.classList.toggle('on', on); };
+    showMore(F.scope === 'range' || !!F.min || !!F.max);
+    const drawList = () => {
+      const list = filterEntries(w, F, moneyMonth);
+      const filtered = F.q || F.cat || F.type || F.scope !== 'month' || F.min || F.max;
+      const out = list.filter(e => e.type !== 'in').reduce((a, e) => a + (+e.amount || 0), 0), inc = list.filter(e => e.type === 'in').reduce((a, e) => a + (+e.amount || 0), 0);
+      const title = !filtered ? (moneyMonth === Q.monthKey() ? t('This month') : U.monthName(mm - 1) + ' ' + yy) : t('Results');
+      const showYear = F.scope !== 'month';
+      listEl.innerHTML = `<h3>${esc(title)}<span class="sp"></span><span class="pill">${esc(tn(list.length, 'entry', 'entries'))}</span></h3>
+        ${filtered && list.length ? `<p class="esum">${out ? `<span class="amt-out">−${esc(money(out))}</span>` : ''}${inc ? `<span class="amt-in">+${esc(money(inc))}</span>` : ''}</p>` : ''}
+        ${list.length ? `<div class="scroll"><table class="t etable"><thead><tr><th>${esc(t('Date'))}</th><th>${esc(t('Category'))}</th><th>${esc(t('Note'))}</th><th class="num">${esc(t('Amount'))}</th><th></th></tr></thead><tbody>
+          ${list.slice(0, 500).map(e => `<tr${ro ? '' : ` class="erow" data-ed-e="${esc(e.id)}" tabindex="0" title="${esc(t('Edit'))}"`}><td>${esc(U.fmtDate(e.date, showYear ? { day: 'numeric', month: 'short', year: 'numeric' } : { day: 'numeric', month: 'short' }))}</td>
+            <td>${ro ? `<span class="pill" style="border-color:${colorOf(e.category)}">${esc(e.category)}</span>` : `<button type="button" class="pill pill-btn" data-cat-e="${esc(e.id)}" style="border-color:${colorOf(e.category)}" title="${esc(t('Change category'))}">${esc(e.category)} <span aria-hidden="true">▾</span></button>`}</td>
+            <td>${esc(e.note || '')}${e.by ? ` <span class="small muted">· ${esc(e.by)}</span>` : ''}</td>
+            <td class="num ${e.type === 'in' ? 'amt-in' : 'amt-out'}">${e.type === 'in' ? '+' : '−'}${esc(money(e.amount))}</td>
+            <td class="eact">${ro ? '' : `<button class="icon-btn" data-ed-b="${esc(e.id)}" aria-label="${esc(t('Edit'))}">${icon('edit')}</button><button class="icon-btn" data-rm-e="${esc(e.id)}" aria-label="${esc(t('Delete'))}">${icon('trash')}</button>`}</td></tr>`).join('')}
+        </tbody></table></div>${list.length > 500 ? `<p class="small muted">${esc(t('Showing the first 500. Narrow the search to see the rest.'))}</p>` : ''}`
+        : `<p class="muted">${esc(filtered ? t('Nothing matches. Try other words or a longer period.') : t('Nothing recorded this month.'))}</p>`}`;
+      listEl.querySelectorAll('[data-rm-e]').forEach(b => b.onclick = (ev) => {
+        ev.stopPropagation(); let removed;
+        Store.update(w.id, d => { const i = d.entries.findIndex(x => x.id === b.dataset.rmE); removed = d.entries.splice(i, 1)[0]; });
+        U.toast(t('Entry deleted'), { label: t('Undo'), run: () => Store.update(w.id, d => d.entries.push(removed)) });
+      });
+      listEl.querySelectorAll('[data-cat-e]').forEach(b => b.onclick = (ev) => { ev.stopPropagation(); quickCategory(w, b.dataset.catE, b); });
+      listEl.querySelectorAll('[data-ed-b]').forEach(b => b.onclick = (ev) => { ev.stopPropagation(); editEntry(w, b.dataset.edB); });
+      listEl.querySelectorAll('[data-ed-e]').forEach(r => { r.onclick = () => editEntry(w, r.dataset.edE); r.onkeydown = (ev) => { if (ev.key === 'Enter') editEntry(w, r.dataset.edE); }; });
+    };
+    const bindF = (id, key, ev = 'change') => { const x = el.querySelector(id); if (x) x.addEventListener(ev, () => { F[key] = x.value.trim(); if (key === 'scope') showMore(F.scope === 'range' || !moreBox.hidden); if ((key === 'from' || key === 'to') && F[key]) { F.scope = 'range'; fsel('#f-scope', 'range'); } drawList(); }); };
+    bindF('#f-q', 'q', 'input'); bindF('#f-scope', 'scope'); bindF('#f-cat', 'cat'); bindF('#f-type', 'type');
+    bindF('#f-from', 'from'); bindF('#f-to', 'to'); bindF('#f-min', 'min', 'input'); bindF('#f-max', 'max', 'input');
+    moreBtn.onclick = () => showMore(moreBox.hidden);
+    el.querySelector('#f-clear').onclick = () => { Object.assign(F, { q: '', cat: '', type: '', scope: 'month', from: '', to: '', min: '', max: '' }); V.money.render(el); };
+    drawList();
     el.querySelector('[data-csv]').onclick = () => exportExpenses(w);
     Bills.bind(el, w.id);
 
@@ -138,6 +189,91 @@ V.money = {
     const ro2 = new ResizeObserver(draw); ro2.observe(fig); draw();
   }
 };
+
+// Every category in use in this wallet plus the ones in Settings (so old ones can still be found).
+function allCats(w, s) {
+  const set = new Set([...(s.categories || []), ...D.INCOME_CATS.map(c => t(c))]);
+  for (const e of w.data.entries || []) if (e.category) set.add(e.category);
+  return [...set];
+}
+const fold = (x) => String(x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/c(?=[tç])|p(?=[tç])/g, ''); // old and new spelling match (electricidade = eletricidade)
+const num = (x) => { const n = parseFloat(String(x).replace(/\s/g, '').replace(',', '.')); return isFinite(n) ? n : null; };
+function filterEntries(w, F, month) {
+  const words = fold(F.q).split(/\s+/).filter(Boolean);
+  const min = num(F.min), max = num(F.max), y = month.slice(0, 4);
+  return (w.data.entries || []).filter(e => {
+    if (F.scope === 'month' && !e.date.startsWith(month)) return false;
+    if (F.scope === 'year' && !e.date.startsWith(y)) return false;
+    if (F.scope === 'range' && ((F.from && e.date < F.from) || (F.to && e.date > F.to))) return false;
+    if (F.cat && e.category !== F.cat) return false;
+    if (F.type && (e.type === 'in' ? 'in' : 'out') !== F.type) return false;
+    const a = +e.amount || 0;
+    if (min !== null && a < min) return false;
+    if (max !== null && a > max) return false;
+    if (words.length) {
+      const hay = fold([e.note, e.category, e.by, e.date, U.fmtDate(e.date, { day: 'numeric', month: 'long', year: 'numeric' }), U.money(a), a.toFixed(2), a.toFixed(2).replace('.', ',')].join(' '));
+      if (!words.every(wd => hay.includes(wd))) return false;
+    }
+    return true;
+  }).sort((a, b) => b.date.localeCompare(a.date) || (b.ts || 0) - (a.ts || 0));
+}
+function catOptions(w, type, current) {
+  const s = Store.settings();
+  const base = type === 'in' ? D.INCOME_CATS.map(c => t(c)) : (s.categories || []);
+  return current && !base.includes(current) ? [...base, current] : base;
+}
+// Click the category of an entry: pick another one right there.
+function quickCategory(w, id, anchor) {
+  const e = (w.data.entries || []).find(x => x.id === id); if (!e) return;
+  const { esc } = U;
+  U.modal(`<h2>${esc(t('Change category'))}</h2><p class="muted">${esc(U.fmtDate(e.date, { day: 'numeric', month: 'long', year: 'numeric' }))} · ${esc(e.note || '')} · ${esc(U.money(e.amount))}</p>
+    <div class="catgrid">${catOptions(w, e.type, e.category).map(c => `<button type="button" class="btn${c === e.category ? ' pri' : ''}" data-c="${esc(c)}">${esc(c)}</button>`).join('')}</div>
+    <div class="row end"><button type="button" class="btn ghost" data-full>${esc(t('Edit everything'))}</button><button type="button" class="btn" data-x>${esc(t('Cancel'))}</button></div>`, (c) => {
+    c.querySelector('[data-x]').onclick = U.closeModal;
+    c.querySelector('[data-full]').onclick = () => { U.closeModal(); editEntry(w, id); };
+    c.querySelectorAll('[data-c]').forEach(b => b.onclick = () => {
+      const cat = b.dataset.c, old = e.category; U.closeModal(); if (cat === old) return;
+      Store.update(w.id, d => { const x = d.entries.find(y => y.id === id); if (x) x.category = cat; });
+      U.toast(t('Category changed to {c}', { c: cat }), { label: t('Undo'), run: () => Store.update(w.id, d => { const x = d.entries.find(y => y.id === id); if (x) x.category = old; }) });
+    });
+  });
+}
+// Edit an entry: type, amount, category, date, note.
+function editEntry(w, id) {
+  const e = (w.data.entries || []).find(x => x.id === id); if (!e) return;
+  const { esc, icon } = U; let type = e.type === 'in' ? 'in' : 'out';
+  const opts = (tp, cur) => catOptions(w, tp, cur).map(c => `<option${c === cur ? ' selected' : ''}>${esc(c)}</option>`).join('');
+  U.modal(`<h2>${esc(t('Edit entry'))}</h2><form class="stack" id="eef">
+    <div class="seg" role="tablist"><button type="button" data-t="out" class="${type === 'out' ? 'on' : ''}">${esc(t('Expense'))}</button><button type="button" data-t="in" class="${type === 'in' ? 'on' : ''}">${esc(t('Income'))}</button></div>
+    <div class="fgrid">
+      <label class="f">${esc(t('Amount'))} (${esc(Store.settings().currency)})<input class="i" name="amount" inputmode="decimal" pattern="[0-9]+([.,][0-9]{1,2})?" required value="${esc(String(e.amount).replace('.', ','))}"></label>
+      <label class="f">${esc(t('Category'))}<select class="i" name="category">${opts(type, e.category)}</select></label>
+      <label class="f">${esc(t('Date'))}<input class="i" type="date" name="date" required value="${esc(e.date)}"></label>
+    </div>
+    <label class="f">${esc(t('Note'))}<input class="i" name="note" maxlength="140" value="${esc(e.note || '')}"></label>
+    <div class="row"><button type="button" class="btn ghost danger" data-del>${icon('trash')}${esc(t('Delete'))}</button><span class="sp"></span><button type="button" class="btn" data-x>${esc(t('Cancel'))}</button><button class="btn pri">${esc(t('Save'))}</button></div></form>`, (c) => {
+    const f = c.querySelector('#eef');
+    c.querySelectorAll('[data-t]').forEach(b => b.onclick = () => {
+      type = b.dataset.t; c.querySelectorAll('[data-t]').forEach(x => x.classList.toggle('on', x === b));
+      const cur = f.category.value; f.category.innerHTML = opts(type, catOptions(w, type).includes(cur) ? cur : '');
+    });
+    c.querySelector('[data-x]').onclick = U.closeModal;
+    c.querySelector('[data-del]').onclick = () => {
+      U.closeModal(); let removed;
+      Store.update(w.id, d => { const i = d.entries.findIndex(x => x.id === id); if (i >= 0) removed = d.entries.splice(i, 1)[0]; });
+      if (removed) U.toast(t('Entry deleted'), { label: t('Undo'), run: () => Store.update(w.id, d => d.entries.push(removed)) });
+    };
+    f.onsubmit = (ev) => {
+      ev.preventDefault();
+      const amount = Math.round(parseFloat(String(f.amount.value).replace(',', '.')) * 100) / 100;
+      if (!(amount > 0)) return;
+      const before = { ...e };
+      Store.update(w.id, d => { const x = d.entries.find(y => y.id === id); if (x) Object.assign(x, { type, amount, category: f.category.value, date: f.date.value, note: f.note.value.trim() }); });
+      U.closeModal();
+      U.toast(t('Saved'), { label: t('Undo'), run: () => Store.update(w.id, d => { const i = d.entries.findIndex(y => y.id === id); if (i >= 0) d.entries[i] = before; }) });
+    };
+  });
+}
 
 // Month picker: a year at a time, with what was spent and earned in each month.
 function pickMonth(w, current, done) {
