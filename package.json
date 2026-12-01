@@ -1,7 +1,7 @@
 {
   "name": "daybook",
   "productName": "Yliop",
-  "version": "1.8.1",
+  "version": "1.9.0",
   "description": "Yliop — your life in one place: plans, routines, expenses, menus, lists and notes, shared with the people you choose.",
   "main": "main.js",
   "author": "Alfredo",
@@ -39,6 +39,15 @@
         "nsis"
       ],
       "icon": "build/icon.png"
+    },
+    "electronFuses": {
+      "runAsNode": false,
+      "enableCookieEncryption": true,
+      "enableNodeOptionsEnvironmentVariable": false,
+      "enableNodeCliInspectArguments": false,
+      "enableEmbeddedAsarIntegrityValidation": true,
+      "onlyLoadAppFromAsar": true,
+      "grantFileProtocolExtraPrivileges": true
     },
     "nsis": {
       "oneClick": false,

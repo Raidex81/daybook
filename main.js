@@ -51,10 +51,25 @@ function createWindow() {
       sandbox: true,
       nodeIntegration: false,
       webSecurity: true,
-      spellcheck: true
+      spellcheck: true,
+      devTools: !app.isPackaged // no developer console in the installed app (it could read the diary)
     }
   });
   win.loadFile(INDEX);
+  // YLIOP_SMOKE=1 (release check on GitHub): open the installed build, check the page really shows, quit.
+  if (process.env.YLIOP_SMOKE) {
+    const errors = [];
+    win.webContents.on('did-fail-load', (_e, code, desc, url) => errors.push(`page did not load: ${code} ${desc} ${url}`));
+    win.webContents.on('render-process-gone', () => errors.push('the page crashed'));
+    win.webContents.on('preload-error', (_e, p, err) => errors.push(`preload failed: ${err && err.message}`));
+    win.webContents.once('did-finish-load', () => setTimeout(async () => {
+      const n = await win.webContents.executeJavaScript("document.querySelector('#view') ? document.querySelector('#view').children.length : 0").catch(() => 0);
+      const api = await win.webContents.executeJavaScript("typeof window.daybook === 'object' && typeof window.daybook.lock === 'object'").catch(() => false);
+      if (!n) errors.push('the page is empty'); if (!api) errors.push('the app bridge is missing');
+      console.log(errors.length ? `SMOKE FAILED\n${errors.join('\n')}` : `SMOKE OK: page shows (${n} blocks)`);
+      app.exit(errors.length ? 1 : 0);
+    }, 6000));
+  }
   win.on('closed', () => { if (widget && !widget.isDestroyed()) widget.destroy(); });
   if (STARTED_HIDDEN) win.once('ready-to-show', () => { win.showInactive(); win.minimize(); });
 
@@ -87,9 +102,13 @@ function createWindow() {
 // Deny camera, mic, location etc. by default.
 app.on('web-contents-created', (_e, contents) => {
   contents.session.setPermissionRequestHandler((_wc, permission, cb) => cb(permission === 'clipboard-sanitized-write'));
+  contents.session.setPermissionCheckHandler((_wc, permission) => permission === 'clipboard-sanitized-write');
+  contents.on('will-attach-webview', (e) => e.preventDefault());
 });
 
 app.whenReady().then(() => {
+  loadLock();
+  encryptOldFiles();
   if (process.platform === 'win32') app.setAppUserModelId('app.daybook.diary');
   Menu.setApplicationMenu(process.platform === 'darwin' ? Menu.buildFromTemplate([
     { role: 'appMenu' }, { role: 'editMenu' }, { role: 'viewMenu' }, { role: 'windowMenu' }
@@ -108,9 +127,13 @@ function fromApp(event) {
   const url = String((event.senderFrame && event.senderFrame.url) || '').split('#')[0].split('?')[0];
   return url === INDEX_URL;
 }
+// While Yliop is locked with a PIN, only these channels answer: the diary, the session and the
+// Google tokens stay closed until the PIN is right.
+const OPEN_WHEN_LOCKED = /^(lock:|app:info|update:|autostart:get|widget:get|widget:set|notify:show)/;
 function handle(channel, fn) {
   ipcMain.handle(channel, async (event, ...args) => {
     if (!fromApp(event)) throw new Error('Blocked IPC sender');
+    if (isLocked() && !OPEN_WHEN_LOCKED.test(channel)) throw new Error('Yliop is locked');
     return fn(event, ...args);
   });
 }
@@ -119,28 +142,51 @@ function writeAtomic(file, text) {
   fs.writeFileSync(tmp, text, 'utf8');
   fs.renameSync(tmp, file);
 }
+// ---------- Encryption at rest ----------
+// The diary and its daily backups are encrypted with the Windows account (DPAPI via safeStorage):
+// someone who copies the files, or uses another Windows account, can't read them.
+const ENC_MAGIC = 'YLIOP-ENC1:';
+const canEncrypt = () => { try { return safeStorage.isEncryptionAvailable(); } catch { return false; } };
+const seal = (text) => (canEncrypt() ? ENC_MAGIC + safeStorage.encryptString(text).toString('base64') : text);
+const unseal = (raw) => (raw.startsWith(ENC_MAGIC) ? safeStorage.decryptString(Buffer.from(raw.slice(ENC_MAGIC.length), 'base64')) : raw);
+const sealed = (file) => { try { const fd = fs.openSync(file, 'r'); const b = Buffer.alloc(ENC_MAGIC.length); fs.readSync(fd, b, 0, b.length, 0); fs.closeSync(fd); return b.toString('utf8') === ENC_MAGIC; } catch { return false; } };
+
 function dailyBackup(text) {
   try {
     fs.mkdirSync(BACKUP_DIR(), { recursive: true });
     const day = new Date().toISOString().slice(0, 10);
     const file = path.join(BACKUP_DIR(), `daybook-${day}.json`);
     if (!fs.existsSync(file)) {
-      fs.writeFileSync(file, text, 'utf8');
+      fs.writeFileSync(file, seal(text), 'utf8');
       const all = fs.readdirSync(BACKUP_DIR()).filter(f => f.endsWith('.json')).sort();
       while (all.length > 14) fs.unlinkSync(path.join(BACKUP_DIR(), all.shift()));
     }
   } catch { /* backups are best effort */ }
 }
+// Diaries and backups written before encryption existed are encrypted in place, once.
+function encryptOldFiles() {
+  if (!canEncrypt()) return;
+  const files = [DATA_FILE()];
+  try { for (const f of fs.readdirSync(BACKUP_DIR())) if (f.endsWith('.json')) files.push(path.join(BACKUP_DIR(), f)); } catch {}
+  for (const f of files) {
+    try { if (!fs.existsSync(f) || sealed(f)) continue; const text = fs.readFileSync(f, 'utf8'); JSON.parse(text); writeAtomic(f, seal(text)); } catch { /* leave it */ }
+  }
+}
 
 // ---------- Local data ----------
 handle('store:load', () => {
-  try { return JSON.parse(fs.readFileSync(DATA_FILE(), 'utf8')); }
-  catch { return null; }
+  if (!fs.existsSync(DATA_FILE())) return null;
+  try { return JSON.parse(unseal(fs.readFileSync(DATA_FILE(), 'utf8'))); }
+  catch {
+    // Never overwrite a diary we can't read (another Windows account, a damaged file): put it aside.
+    try { fs.renameSync(DATA_FILE(), DATA_FILE().replace(/\.json$/, `.unreadable-${Date.now()}.json`)); } catch {}
+    return null;
+  }
 });
 handle('store:save', (_e, data) => {
   const text = JSON.stringify(data);
   if (text.length > 200 * 1024 * 1024) throw new Error('Data too large');
-  writeAtomic(DATA_FILE(), text);
+  writeAtomic(DATA_FILE(), seal(text));
   dailyBackup(text);
   return true;
 });
@@ -155,8 +201,8 @@ handle('session:get', () => {
 });
 handle('session:set', (_e, session) => {
   const text = JSON.stringify(session || null);
-  const buf = safeStorage.isEncryptionAvailable() ? safeStorage.encryptString(text) : Buffer.from(text, 'utf8');
-  fs.writeFileSync(SESSION_FILE(), buf);
+  if (!canEncrypt()) return false; // without the Windows keychain the sign-in is kept for this run only
+  fs.writeFileSync(SESSION_FILE(), safeStorage.encryptString(text));
   return true;
 });
 handle('session:clear', () => { try { fs.unlinkSync(SESSION_FILE()); } catch {} return true; });
@@ -194,10 +240,44 @@ handle('file:saveMany', async (_e, files, folderName) => {
   return dir;
 });
 
+// "Save a copy" with a password: AES-256-GCM, key from the password with scrypt.
+const crypto = require('crypto');
+const KDF = { N: 1 << 15, r: 8, p: 1, maxmem: 64 * 1024 * 1024 };
+function protect(text, password) {
+  const salt = crypto.randomBytes(16), iv = crypto.randomBytes(12);
+  const key = crypto.scryptSync(String(password), salt, 32, KDF);
+  const c = crypto.createCipheriv('aes-256-gcm', key, iv);
+  const data = Buffer.concat([c.update(text, 'utf8'), c.final()]);
+  return JSON.stringify({ app: 'Yliop', protected: 1, kdf: 'scrypt', N: KDF.N, salt: salt.toString('base64'), iv: iv.toString('base64'), tag: c.getAuthTag().toString('base64'), data: data.toString('base64') });
+}
+function unprotect(o, password) {
+  const key = crypto.scryptSync(String(password), Buffer.from(o.salt, 'base64'), 32, Object.assign({}, KDF, { N: Number(o.N) || KDF.N }));
+  const d = crypto.createDecipheriv('aes-256-gcm', key, Buffer.from(o.iv, 'base64'));
+  d.setAuthTag(Buffer.from(o.tag, 'base64'));
+  return Buffer.concat([d.update(Buffer.from(o.data, 'base64')), d.final()]).toString('utf8');
+}
+handle('file:saveCopy', async (_e, { name, data, password }) => {
+  const res = await dialog.showSaveDialog(win, { defaultPath: path.join(app.getPath('documents'), cleanName(name || 'Yliop.json')), filters: [{ name: 'Yliop', extensions: ['json'] }] });
+  if (res.canceled || !res.filePath) return null;
+  fs.writeFileSync(res.filePath, password ? protect(String(data), password) : String(data), 'utf8');
+  return res.filePath;
+});
+// Opens a copy: plain, protected with a password (asks the page for it), or one of this PC's
+// encrypted daily backups.
+let pendingCopy = null;
 handle('file:openJson', async () => {
   const res = await dialog.showOpenDialog(win, { filters: [{ name: 'Yliop backup', extensions: ['json'] }], properties: ['openFile'] });
   if (res.canceled || !res.filePaths[0]) return null;
-  return JSON.parse(fs.readFileSync(res.filePaths[0], 'utf8'));
+  const raw = fs.readFileSync(res.filePaths[0], 'utf8');
+  if (raw.startsWith(ENC_MAGIC)) return JSON.parse(unseal(raw));
+  const o = JSON.parse(raw);
+  if (o && o.protected) { pendingCopy = o; return { needsPassword: true }; }
+  return o;
+});
+handle('file:unlockCopy', (_e, password) => {
+  if (!pendingCopy) return null;
+  try { const o = JSON.parse(unprotect(pendingCopy, password)); pendingCopy = null; return o; }
+  catch { return { wrongPassword: true }; }
 });
 
 // Copies the bundled Excel / Google Sheets workbook to where the person wants it.
@@ -234,6 +314,64 @@ handle('print:pdf', async (_e, name) => {
 
 handle('shell:open', (_e, url) => { if (/^https:\/\//i.test(String(url))) shell.openExternal(url); return true; });
 handle('app:info', () => ({ version: app.getVersion(), platform: process.platform }));
+
+// ---------- PIN lock ----------
+// Optional. The PIN is never stored: only a scrypt hash, itself encrypted with the Windows account.
+// Wrong PINs make you wait longer and longer (also across restarts).
+const LOCK_FILE = () => path.join(app.getPath('userData'), 'lock.bin');
+let lockCfg = null, unlocked = false;
+function readLock() {
+  try { const o = JSON.parse(unseal(fs.readFileSync(LOCK_FILE(), 'utf8'))); return o && o.hash ? o : null; } catch { return null; }
+}
+function writeLock(o) { writeAtomic(LOCK_FILE(), seal(JSON.stringify(o))); }
+function loadLock() { lockCfg = readLock(); unlocked = !lockCfg; }
+function isLocked() { return !!lockCfg && !unlocked; }
+const pinOk = (pin) => /^\d{4,12}$/.test(String(pin || ''));
+function hashPin(pin, salt) { return crypto.scryptSync(String(pin), salt, 32, KDF); }
+function checkPin(pin) {
+  if (!lockCfg || !pinOk(pin)) return false;
+  const h = hashPin(pin, Buffer.from(lockCfg.salt, 'base64'));
+  return crypto.timingSafeEqual(h, Buffer.from(lockCfg.hash, 'base64'));
+}
+const waitFor = (fails) => (fails < 5 ? 0 : Math.min(3600e3, 30e3 * 2 ** (fails - 5)));
+function lockStatus() {
+  const waitMs = lockCfg ? Math.max(0, (lockCfg.until || 0) - Date.now()) : 0;
+  return { enabled: !!lockCfg, locked: isLocked(), minutes: lockCfg ? lockCfg.minutes : 0, hide: lockCfg ? lockCfg.hide !== false : true, waitMs, encrypted: canEncrypt() };
+}
+handle('lock:status', () => lockStatus());
+handle('lock:verify', (_e, pin) => {
+  if (!lockCfg) return { ok: true };
+  const st = lockStatus(); if (st.waitMs > 0) return { ok: false, waitMs: st.waitMs };
+  if (checkPin(pin)) { unlocked = true; if (lockCfg.fails) { lockCfg.fails = 0; lockCfg.until = 0; writeLock(lockCfg); } return { ok: true }; }
+  lockCfg.fails = (lockCfg.fails || 0) + 1; lockCfg.until = Date.now() + waitFor(lockCfg.fails); writeLock(lockCfg);
+  return { ok: false, waitMs: waitFor(lockCfg.fails), left: Math.max(0, 5 - lockCfg.fails) };
+});
+handle('lock:set', (_e, o = {}) => {
+  if (isLocked()) throw new Error('Yliop is locked');
+  if (lockCfg && !checkPin(o.current)) return { ok: false, wrong: true };
+  if (o.pin != null && !pinOk(o.pin)) return { ok: false, bad: true };
+  const minutes = [0, 1, 5, 15, 30, 60].includes(Number(o.minutes)) ? Number(o.minutes) : 5;
+  const next = Object.assign({}, lockCfg || {}, { minutes, hide: o.hide !== false, fails: 0, until: 0 });
+  if (o.pin != null) { const salt = crypto.randomBytes(16); next.salt = salt.toString('base64'); next.hash = hashPin(o.pin, salt).toString('base64'); }
+  if (!next.hash) return { ok: false, bad: true };
+  writeLock(next); lockCfg = next; unlocked = true;
+  return { ok: true };
+});
+handle('lock:off', (_e, current) => {
+  if (!lockCfg) return { ok: true };
+  if (!checkPin(current)) return { ok: false, wrong: true };
+  try { fs.unlinkSync(LOCK_FILE()); } catch {}
+  lockCfg = null; unlocked = true; return { ok: true };
+});
+handle('lock:lock', () => { if (lockCfg) unlocked = false; if (!(widgetFeed && widgetFeed.locked)) widgetFeed = { locked: true }; if (widget && !widget.isDestroyed()) widget.webContents.send('widget:feed', widgetFeed); return true; });
+// Forgot the PIN: remove everything Yliop keeps on this PC (the diary comes back from the cloud
+// after signing in again). Nothing is opened without the PIN.
+handle('lock:reset', () => {
+  for (const f of [DATA_FILE(), SESSION_FILE(), LOCK_FILE(), path.join(app.getPath('userData'), 'google.bin')]) { try { fs.unlinkSync(f); } catch {} }
+  try { fs.rmSync(BACKUP_DIR(), { recursive: true, force: true }); } catch {}
+  app.relaunch(); app.exit(0);
+  return true;
+});
 
 // ---------- Reminders ----------
 // A computer notification (payment reminders). Clicking it brings Yliop to the front on that page.
@@ -285,7 +423,7 @@ handle('widget:set', (_e, o) => {
   return { on: p.on, top: p.top };
 });
 handle('widget:feed', (_e, feed) => {
-  widgetFeed = JSON.parse(JSON.stringify(feed || {})); // plain data only
+  widgetFeed = isLocked() ? { locked: true } : JSON.parse(JSON.stringify(feed || {})); // plain data only
   if (widget && !widget.isDestroyed()) widget.webContents.send('widget:feed', widgetFeed);
   return true;
 });

@@ -39,6 +39,12 @@
 
   function render() {
     if (!feed) return;
+    if (feed.locked) { // Yliop is locked: show nothing of the diary
+      document.documentElement.dataset.theme = feed.wtheme || document.documentElement.dataset.theme || 'neon';
+      $('#wg-hero').hidden = false; $('#wg-hero').className = 'hero'; delete $('#wg-hero').dataset.i;
+      $('#wg-hero').innerHTML = `<span class="k">🔒</span><span class="t">${esc((feed.labels || {}).locked || 'Yliop')}</span>`;
+      $('#wg-list').innerHTML = ''; $('#wg-empty').hidden = true; $('#wg-foot').textContent = ''; tick(); return;
+    }
     const L = feed.labels || {};
     document.documentElement.lang = feed.lang || 'en';
     document.documentElement.dataset.theme = feed.wtheme || 'neon';
@@ -68,6 +74,7 @@
     if (!feed) return;
     const p = e.target.closest('[data-pay]');
     if (p) { const r = feed.rows[Number(p.dataset.pay)]; window.ywidget.open(r.hash || 'today', r.action); return; }
+    if (feed.locked) { window.ywidget.open('today', null); return; }
     const el = e.target.closest('[data-i]');
     if (el) { const r = feed.rows[Number(el.dataset.i)]; if (r) window.ywidget.open(r.hash || 'today', null); }
   });

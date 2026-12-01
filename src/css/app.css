@@ -466,3 +466,18 @@ kbd{font:12px var(--ui);border:1px solid var(--line);border-bottom-width:2px;bor
 @keyframes hi-spin{to{transform:rotate(360deg)}}
 @keyframes hi-twinkle{50%{opacity:.25}}
 @media (prefers-reduced-motion:reduce){.hi-sun .rays,.hi-moon .stars circle{animation:none}}
+
+/* lock screen (lock.js) */
+.lock-screen{position:fixed;inset:0;z-index:9999;display:grid;place-items:center;background:
+  radial-gradient(700px 500px at 20% 10%,color-mix(in srgb,var(--acc) 22%,transparent),transparent 60%),
+  radial-gradient(700px 500px at 85% 90%,color-mix(in srgb,var(--a2,var(--plum)) 22%,transparent),transparent 60%),var(--bg)}
+.lock-card{width:min(420px,92vw);text-align:center;background:var(--paper);border:1px solid var(--line);border-radius:24px;padding:32px 28px;box-shadow:var(--shadow)}
+.lock-logo svg{width:72px;height:72px}
+.lock-card h1{margin:12px 0 4px;font-size:26px}
+.lock-card form{display:flex;gap:10px;margin-top:18px}
+.lock-pin{flex:1;text-align:center;font-size:24px;letter-spacing:.4em}
+.lock-msg{min-height:1.4em;color:var(--bad);font-weight:600;margin:12px 0 4px}
+.lock-card.shake{animation:lshake .35s}
+@keyframes lshake{20%,60%{transform:translateX(-8px)}40%,80%{transform:translateX(8px)}}
+.sec-on{color:var(--good);font-weight:650;display:flex;align-items:center;gap:8px}
+.sec-on svg{width:20px;height:20px}

@@ -32,6 +32,14 @@ From that day on, the payment shows at the top of **Today** and Yliop sends a co
 
 **Settings › Reminders › Desktop widget** puts a small window on the desktop with what comes next — payments (due ones in red, with a **Paid** button), events and today's tasks — and when. Move it by its top bar; it can stay above other windows. Clicking a row opens Yliop on that page. The widget shows while Yliop is running (it starts minimised with Windows).
 
+## Security
+
+- **Encrypted on this computer.** The diary file and its 14 daily backups are encrypted with the Windows account (DPAPI). Copied elsewhere or opened by another Windows user, they can't be read. Older plain files are encrypted the first time 1.9.0 starts. The sign-in tokens (Supabase, Google) were already encrypted the same way, and are never written in clear text.
+- **PIN lock (Settings › Security).** Yliop opens locked, locks itself after the chosen time without use (or Ctrl+L), and the main process keeps the diary, the sign-in and Google closed until the PIN is right. The PIN is never stored, only a scrypt hash. Wrong PINs: after 5, a pause of 30 s that doubles each time (also across restarts). While locked, the widget shows nothing and reminders can be discreet. Forgot the PIN: Yliop can only start again from zero on that computer; the diary comes back from the cloud after signing in.
+- **Protected copies.** Settings › Save a copy can carry a password (AES-256-GCM, key from scrypt).
+- **Cloud.** Every table has row-level security: you read only your own items and those shared with you; only owners share, and a share can't be moved to another item or person; nobody can change the email others find them by; no table can be truncated through the app's API; nothing is callable without signing in. New accounts need a password with 10+ characters, letters and numbers.
+- **The app shell.** Sandboxed pages, strict Content Security Policy, every IPC message checked against the app's own page, no navigation away, no webviews, no permissions except copy-to-clipboard, no developer console in the installed app, and Electron fuses that block running it as Node, Node options/inspector flags and loading code from outside its signed package. Every release opens the real installed build on GitHub before it is published.
+
 ## Run it on your computer
 
 1. Install **Node.js 20 or newer** from nodejs.org.

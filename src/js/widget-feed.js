@@ -44,5 +44,7 @@ window.WidgetFeed = (() => {
     setInterval(push, 60 * 1000);
     push();
   }
-  return { build, push, start, THEMES };
+  // Just before Yliop locks: the widget shows only that it is locked (in the right language and look).
+  const pushLocked = () => { if (window.daybook.widget) window.daybook.widget.feed({ locked: true, lang: I18N.lang, wtheme: Store.settings().widgetTheme || 'neon', labels: { locked: t('Yliop is locked'), open: t('Open Yliop'), hide: t('Hide the widget') } }).catch(() => {}); };
+  return { build, push, pushLocked, start, THEMES };
 })();

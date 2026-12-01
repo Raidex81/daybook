@@ -207,7 +207,13 @@
 
   // ---------- boot ----------
   (async () => {
+    // With a PIN, nothing of the diary is read until it is typed (the main process enforces it).
+    if (window.daybook.lock) {
+      await Lock.refresh();
+      if (Lock.state().locked) { I18N.lang = I18N.detect(); await Lock.show(); }
+    }
     await Store.init();
+    if (window.daybook.lock) Lock.startIdle();
     Cloud.on(() => { renderSync(); if (current === 'people' && !typing()) schedule(); });
     go();
     if (window.daybook.getUpdate) window.daybook.getUpdate().then(st => { upd = st || upd; renderUpdate(); }).catch(() => {});

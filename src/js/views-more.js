@@ -305,6 +305,7 @@ V.people = {
       f.onsubmit = async (e) => {
         e.preventDefault(); const d = new FormData(f); msg.textContent = t('One moment…');
         try {
+          if (act === 'up' && !(String(d.get('pw')).length >= 10 && /[A-Za-zÀ-ÿ]/.test(d.get('pw')) && /\d/.test(d.get('pw')))) { msg.textContent = t('For a new account, use a password with at least 10 characters, letters and numbers.'); return; }
           if (act === 'up') { const r = await Cloud.signUp(d.get('email'), d.get('pw'), d.get('name')); msg.textContent = r === 'confirm' ? t('Check your inbox and click the confirmation link, then sign in here.') : ''; }
           else await Cloud.signIn(d.get('email'), d.get('pw'));
         } catch (err) { msg.textContent = err.message; }
@@ -406,6 +407,7 @@ V.settings = {
         <label class="f">${esc(t('How you write'))}</label><div class="seg" style="margin:6px 0 14px"><button class="${s.mode === 'keyboard' ? 'on' : ''}" data-mode="keyboard">${icon('type')} ${esc(t('Keyboard'))}</button><button class="${s.mode === 'pen' ? 'on' : ''}" data-mode="pen">${icon('pen')} ${esc(t('Pen / touch'))}</button></div>
         ${s.skin && s.skin !== 'classic' ? `<p class="small muted">${esc(t('The style sets the colours. Choose Classic to pick your own colour and light or dark.'))}</p>` : `<label class="f">${esc(t('Colour'))}</label><div class="row" style="margin:6px 0 14px">${D.COLORS.map(c => `<button class="swatch ${s.accent === c ? 'on' : ''}" style="background:${c}" data-acc="${c}" aria-label="${c}"></button>`).join('')}</div>
         <label class="f">${esc(t('Theme'))}</label><div class="seg" style="margin-top:6px">${[['light', t('Light')], ['dark', t('Dark')], ['system', t('Same as computer')]].map(([k, l]) => `<button class="${s.theme === k ? 'on' : ''}" data-theme="${k}">${esc(l)}</button>`).join('')}</div>`}</div>
+      ${window.daybook.lock ? Lock.card() : ''}
       <div class="card"><h2>${esc(t('Save a copy'))}</h2><p class="small muted">${esc(t('Yliop saves as you type and keeps a daily backup of the last 14 days. You can also save your whole diary to a file and open it on another computer.'))}</p>
         <div class="row"><button class="btn" data-export>${icon('down')}${esc(t('Save a copy'))}</button><button class="btn" data-import>${esc(t('Open a copy'))}</button><button class="btn ghost" data-backups>${esc(t('Automatic backups'))}</button></div></div>
       <div class="card" id="gcal-card"><h2>${icon('calendar')} Google Calendar</h2>${gcalCard()}</div>
@@ -432,8 +434,36 @@ V.settings = {
     el.querySelectorAll('[data-theme]').forEach(b => b.onclick = () => save({ theme: b.dataset.theme }));
     // A style also dresses the desktop widget the same way (it can still be changed there).
     el.querySelectorAll('[data-skin]').forEach(b => b.onclick = () => { const id = b.dataset.skin; save(Object.assign({ skin: id }, id !== 'classic' && WidgetFeed.THEMES.some(x => x[0] === id) ? { widgetTheme: id } : {})); WidgetFeed.push(); });
-    el.querySelector('[data-export]').onclick = async () => { const p = await window.daybook.saveFile({ name: `Yliop ${U.iso()}.json`, data: Store.exportAll() }); if (p) U.toast(t('Saved')); };
-    el.querySelector('[data-import]').onclick = async () => { try { const o = await window.daybook.openJson(); if (o) { Store.importAll(o); U.toast(t('Copy opened and merged into your diary')); } } catch (err) { U.toast(err.message); } };
+    if (window.daybook.lock) Lock.bind(el);
+    // A copy of the whole diary can carry a password (strongly suggested: it has your money in it).
+    el.querySelector('[data-export]').onclick = () => U.modal(`<h2>${esc(t('Save a copy'))}</h2><form class="stack" id="cpf" autocomplete="off">
+        <p class="small muted">${esc(t('The copy has everything in your diary, money included. Protect it with a password so nobody else can open it. Without the password the copy can\'t be opened, not even by you.'))}</p>
+        <label class="f">${esc(t('Password for the copy'))}<input class="i" name="p1" type="password" minlength="8" autocomplete="new-password"></label>
+        <label class="f">${esc(t('Repeat the password'))}<input class="i" name="p2" type="password" autocomplete="new-password"></label>
+        <p class="small" id="cpmsg" style="color:var(--bad)"></p>
+        <div class="row end"><button type="button" class="btn ghost" data-nopw>${esc(t('Save without a password'))}</button><button class="btn pri">${icon('lock')}${esc(t('Save protected copy'))}</button></div></form>`, (c) => {
+      const go = async (password) => { U.closeModal(); const p = await window.daybook.saveCopy({ name: `Yliop ${U.iso()}.json`, data: Store.exportAll(), password }); if (p) U.toast(t('Saved')); };
+      c.querySelector('[data-nopw]').onclick = () => go('');
+      c.querySelector('#cpf').onsubmit = (e) => { e.preventDefault(); const f = new FormData(e.target); const a = String(f.get('p1')), b = String(f.get('p2'));
+        if (a.length < 8) { c.querySelector('#cpmsg').textContent = t('Use at least 8 characters.'); return; }
+        if (a !== b) { c.querySelector('#cpmsg').textContent = t('The two passwords are different.'); return; }
+        go(a); };
+    });
+    el.querySelector('[data-import]').onclick = async () => {
+      try {
+        let o = await window.daybook.openJson();
+        while (o && o.needsPassword) {
+          const pw = await new Promise((res) => U.modal(`<h2>${esc(t('This copy is protected'))}</h2><form class="stack" id="opf"><label class="f">${esc(t('Password'))}<input class="i" name="p" type="password" required autofocus></label><div class="row end"><button type="button" class="btn" data-x>${esc(t('Cancel'))}</button><button class="btn pri">${esc(t('Open'))}</button></div></form>`, (c) => {
+            c.querySelector('[data-x]').onclick = () => { U.closeModal(); res(null); };
+            c.querySelector('#opf').onsubmit = (e) => { e.preventDefault(); const v = new FormData(e.target).get('p'); U.closeModal(); res(v); };
+          }));
+          if (pw == null) return;
+          o = await window.daybook.unlockCopy(pw);
+          if (o && o.wrongPassword) { U.toast(t('Wrong password.')); o = { needsPassword: true }; }
+        }
+        if (o) { Store.importAll(o); U.toast(t('Copy opened and merged into your diary')); }
+      } catch (err) { U.toast(err.message); }
+    };
     el.querySelector('[data-backups]').onclick = () => window.daybook.openBackups();
     el.querySelector('[data-setup]').onclick = () => { save({ setupDone: false }); };
     bindGcal(el);

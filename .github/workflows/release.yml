@@ -59,9 +59,32 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           CSC_IDENTITY_AUTO_DISCOVERY: false
 
+  smoke:
+    # Opens the real installed build (packed, with the security fuses on) and checks the page shows.
+    # If it doesn't, nothing is published.
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install
+      - run: npx electron-builder --win dir --publish never
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: false
+      - name: Open the packed app
+        shell: pwsh
+        env:
+          YLIOP_SMOKE: "1"
+        run: |
+          $exe = Get-ChildItem dist/win-unpacked -Filter *.exe | Where-Object { $_.Name -notmatch 'Uninstall' } | Select-Object -First 1
+          $p = Start-Process -FilePath $exe.FullName -PassThru -Wait -NoNewWindow -RedirectStandardOutput out.txt -RedirectStandardError err.txt
+          Get-Content out.txt; Get-Content err.txt
+          if ($p.ExitCode -ne 0) { throw "the installed app did not open correctly" }
+
   publish:
     # Only now does the release become visible, with every file in place.
-    needs: build
+    needs: [build, smoke]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

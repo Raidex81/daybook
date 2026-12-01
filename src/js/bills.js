@@ -190,7 +190,10 @@ window.Bills = (() => {
     for (const x of due()) {
       const id = x.b.id + ':' + x.key;
       if (sent[id] === today) continue;
-      window.daybook.notify({ title: t('To pay: {n}', { n: x.b.name }), body: t('{a} for {m}. Open Yliop and tap “Paid” when it is done.', { a: amountLabel(x.b), m: monthLabel(x.key) }), hash: 'today' }).catch(() => {});
+      // With a PIN lock, the notification says only that something is due: no names, no amounts.
+      const discreet = window.Lock && Lock.state().enabled && Lock.state().hide;
+      window.daybook.notify(discreet ? { title: t('Payment reminder'), body: t('You have a payment to make. Open Yliop to see it.'), hash: 'today' }
+        : { title: t('To pay: {n}', { n: x.b.name }), body: t('{a} for {m}. Open Yliop and tap “Paid” when it is done.', { a: amountLabel(x.b), m: monthLabel(x.key) }), hash: 'today' }).catch(() => {});
       sent[id] = today; changedAny = true;
     }
     if (changedAny) Store.setSettings({ billNotified: sent });
