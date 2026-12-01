@@ -1,0 +1,6 @@
+{
+    "mode": "release",
+    "releaseWorkflow": "release.yml",
+    "smokeEnv": "YLIOP_SMOKE",
+    "checks": []
+}

@@ -3,3 +3,4 @@ dist/
 *.log
 .DS_Store
 google.config.json
+upkeep-result.json
