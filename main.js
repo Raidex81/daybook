@@ -171,8 +171,9 @@ function dailyBackup(text) {
     fs.mkdirSync(BACKUP_DIR(), { recursive: true });
     const day = new Date().toISOString().slice(0, 10);
     const file = path.join(BACKUP_DIR(), `daybook-${day}.json`);
-    if (!fs.existsSync(file)) {
-      fs.writeFileSync(file, seal(text), 'utf8');
+    let made = false;
+    try { fs.writeFileSync(file, seal(text), { encoding: 'utf8', flag: 'wx' }); made = true; } catch (e) { if (e.code !== 'EEXIST') throw e; } // one step: no gap between "is it there?" and writing
+    if (made) {
       const all = fs.readdirSync(BACKUP_DIR()).filter(f => f.endsWith('.json')).sort();
       while (all.length > 14) fs.unlinkSync(path.join(BACKUP_DIR(), all.shift()));
     }
