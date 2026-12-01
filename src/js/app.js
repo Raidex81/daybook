@@ -205,6 +205,16 @@
   window.Updates = { get: () => upd, check: () => window.daybook.checkUpdate() };
   if (window.daybook.onUpdate) window.daybook.onUpdate((st) => { upd = st; renderUpdate(); if (current === 'settings' && !typing()) schedule(); });
 
+  // Futuristic styles: the home tiles tilt a little towards the mouse.
+  let tilted = null;
+  document.addEventListener('mousemove', (e) => {
+    const tile = e.target.closest ? e.target.closest('.tile') : null;
+    if (tilted && tilted !== tile) { tilted.style.removeProperty('--trx'); tilted.style.removeProperty('--try'); tilted = null; }
+    if (!tile || !document.documentElement.dataset.skin || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const r = tile.getBoundingClientRect(), x = (e.clientX - r.left) / r.width - 0.5, y = (e.clientY - r.top) / r.height - 0.5;
+    tile.style.setProperty('--try', (x * 10).toFixed(2) + 'deg'); tile.style.setProperty('--trx', (-y * 10).toFixed(2) + 'deg'); tilted = tile;
+  });
+
   // ---------- boot ----------
   (async () => {
     // With a PIN, nothing of the diary is read until it is typed (the main process enforces it).

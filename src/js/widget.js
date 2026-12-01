@@ -83,6 +83,15 @@
   $('#wg-hide').onclick = () => window.ywidget.hide();
   window.ywidget.onFeed((f) => { feed = f; render(); });
   window.ywidget.ready().then((f) => { if (f) { feed = f; render(); } });
+  // A slight 3D tilt towards the mouse (not with "reduce motion").
+  const wg = $('#wg'), still = matchMedia('(prefers-reduced-motion: reduce)');
+  document.addEventListener('mousemove', (e) => {
+    if (still.matches) return;
+    const x = e.clientX / innerWidth - 0.5, y = e.clientY / innerHeight - 0.5;
+    wg.style.setProperty('--ry', (x * 5).toFixed(2) + 'deg'); wg.style.setProperty('--rx', (-y * 4).toFixed(2) + 'deg');
+    wg.style.setProperty('--mx', ((x + 0.5) * 100).toFixed(1) + '%'); wg.style.setProperty('--my', ((y + 0.5) * 100).toFixed(1) + '%');
+  });
+  document.addEventListener('mouseleave', () => { wg.style.setProperty('--rx', '0deg'); wg.style.setProperty('--ry', '0deg'); });
   tick();
   setInterval(tick, 1000);
   setInterval(render, 30 * 1000); // countdowns move on
