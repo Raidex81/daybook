@@ -70,9 +70,13 @@ public class MainActivity extends FragmentActivity {
         WebView.setWebContentsDebuggingEnabled(false);
         web = new WebView(this);
         web.setBackgroundColor(Color.parseColor("#0b1230"));
-        setContentView(web);
-        // keep the page clear of the status bar and the gesture bar
-        ViewCompat.setOnApplyWindowInsetsListener(web, (v, insets) -> {
+        // The page sits inside a frame that keeps it between the status bar, the navigation bar
+        // and the keyboard (a WebView ignores its own padding, so the frame does it).
+        android.widget.FrameLayout frame = new android.widget.FrameLayout(this);
+        frame.setBackgroundColor(Color.parseColor("#0b1230"));
+        frame.addView(web, new android.widget.FrameLayout.LayoutParams(-1, -1));
+        setContentView(frame);
+        ViewCompat.setOnApplyWindowInsetsListener(frame, (v, insets) -> {
             Insets b = insets.getInsets(WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout() | WindowInsetsCompat.Type.ime());
             v.setPadding(b.left, b.top, b.right, b.bottom);
             return WindowInsetsCompat.CONSUMED;
@@ -88,7 +92,7 @@ public class MainActivity extends FragmentActivity {
         s.setSupportMultipleWindows(false);
         s.setJavaScriptCanOpenWindowsAutomatically(false);
         s.setMediaPlaybackRequiresUserGesture(true);
-        s.setUserAgentString(s.getUserAgentString() + " YliopAndroid/1");
+        s.setUserAgentString(s.getUserAgentString() + " YliopAndroid/2");
         if (WebViewFeature.isFeatureSupported(WebViewFeature.SAFE_BROWSING_ENABLE)) androidx.webkit.WebSettingsCompat.setSafeBrowsingEnabled(s, true);
 
         web.setWebViewClient(new WebViewClient() {

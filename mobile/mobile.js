@@ -1,6 +1,7 @@
 // Yliop on the phone: bottom tab bar (the side menu opens from "More"), and a few phone touches.
 'use strict';
 (() => {
+  if (/YliopAndroid\/1\b/.test(navigator.userAgent)) document.documentElement.classList.add('android-v1');
   const TABS = [['today', 'home', 'Today'], ['plans', 'calendar', 'Plans'], ['money', 'wallet', 'Expenses'], ['lists', 'list', 'Lists']];
   const bar = document.createElement('nav');
   bar.className = 'mtabs'; bar.setAttribute('aria-label', 'Yliop');
