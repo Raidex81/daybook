@@ -244,6 +244,7 @@ V.today = {
             ${habits.map(h => `<span class="hn">${esc(h.title)}</span>${[0, 1, 2, 3, 4, 5, 6].map(i => { const di = U.iso(U.addDays(ws, i)); const on = (h.data.log || {})[di]; return `<button class="hdot ${on ? 'on' : ''} ${di === day ? 'td' : ''}" style="--c:${esc(h.data.color || '#0f9d8a')}" data-hd="${esc(h.id)}" data-day="${di}" data-tip="${esc(h.title + ' · ' + U.fmtDate(di))}" aria-label="${esc(h.title + ' ' + U.fmtDate(di))}"></button>`; }).join('')}`).join('')}</div>`
           : `<p class="muted">${esc(t('Drink water, read 10 pages, walk 30 minutes… pick one small thing.'))}</p><a class="btn" href="#routines">${icon('plus')}${esc(t('Habit'))}</a>`}</div>
       </div>
+      ${window.Mail ? Mail.card() : ''}
       <div class="dash3 bottom">
         <div class="motto">${leafArt()}<p>${esc(t('Discipline today, results tomorrow.'))}</p></div>
         <div class="card dash"><h3>${esc(t('Quick notes'))}</h3>
@@ -254,6 +255,7 @@ V.today = {
 
     UI.bindChecks(el);
     Bills.bind(el, null);
+    if (window.Mail) Mail.bind(el);
     el.querySelector('#task-add').onsubmit = (e) => {
       e.preventDefault(); const v = e.target.querySelector('input').value.trim(); if (!v) return;
       const l = specialList('today', t("Today's tasks"));

@@ -239,7 +239,19 @@ window.Cloud = (() => {
     await req(`/rest/v1/item_shares?item_id=eq.${itemId}&user_id=eq.${session.user.id}`, { method: 'DELETE' });
     Store.dropForeign(session.user.id, new Set(Object.keys(Store.raw()).filter(id => id !== itemId)));
   }
+  // ---------- important emails (written by the email assistant, read-only here) ----------
+  async function emails() {
+    if (!session) return [];
+    const since = new Date(Date.now() - 14 * 864e5).toISOString();
+    // until the table exists in Supabase (404), there are simply no emails to show
+    try { return (await req('/rest/v1/email_digest?select=id,thread_id,subject,sender,received_at,summary,tag,gmail_url&seen=eq.false&received_at=gte.' + encodeURIComponent(since) + '&order=received_at.desc&limit=20')) || []; }
+    catch (e) { if (e.status === 404) return []; throw e; }
+  }
+  async function markEmailSeen(id) {
+    if (!/^[0-9a-f-]{36}$/i.test(String(id))) return;
+    await req('/rest/v1/email_digest?id=eq.' + id, { method: 'PATCH', body: { seen: true } });
+  }
   const personName = (id) => { const p = people.find(x => x.id === id); return p ? (p.display_name || p.email) : t('Someone'); };
 
-  return { configured, init, on, status: () => status, statusMsg: () => statusMsg, user, signUp, signIn, signOut, resetPassword, parseLink, openRecovery, finishRecovery, changePassword, strongPassword, setDisplayName, syncNow, loadPeople, getPeople, addPerson, removePerson, share, unshare, leave, personName };
+  return { configured, init, on, status: () => status, statusMsg: () => statusMsg, user, signUp, signIn, signOut, resetPassword, parseLink, openRecovery, finishRecovery, changePassword, strongPassword, setDisplayName, syncNow, loadPeople, getPeople, addPerson, removePerson, share, unshare, leave, personName, emails, markEmailSeen };
 })();

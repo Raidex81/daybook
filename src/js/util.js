@@ -28,6 +28,8 @@ window.U = (() => {
   // Icons: tiny inline SVG set, drawn in one stroke style.
   const ICONS = {
     plus: '<path d="M12 5v14M5 12h14"/>',
+    mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3.5 6.5 12 13l8.5-6.5"/>',
+    open: '<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>',
     trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
     share: '<circle cx="8" cy="9" r="3"/><circle cx="17" cy="8" r="2.5"/><path d="M2.5 20c.6-3.4 2.8-5.5 5.5-5.5s4.9 2.1 5.5 5.5M14 14.5c2.8-.6 5.6.9 6.5 4.5"/>',
     edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/>',

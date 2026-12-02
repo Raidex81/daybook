@@ -27,6 +27,101 @@
     setTimeout(() => { try { e.target.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch {} }, 300);
   });
   document.addEventListener('focusout', () => setTimeout(() => { if (!isField(document.activeElement)) document.body.classList.remove('typing'); }, 120));
+  // ---------- pull down at the top to refresh (like other apps) ----------
+  const view = () => document.getElementById('view');
+  const blocked = () => !ready() || !Store.settings().setupDone || document.body.classList.contains('typing') ||
+    !document.getElementById('modal').hidden || document.getElementById('app').classList.contains('nav-open') ||
+    document.documentElement.classList.contains('locked') || !!document.querySelector('.lock-screen:not([hidden])');
+  const ptr = document.createElement('div');
+  ptr.className = 'ptr'; ptr.setAttribute('role', 'status'); ptr.setAttribute('aria-live', 'polite');
+  ptr.innerHTML = '<span class="ptr-ic"></span><span class="ptr-tx"></span>';
+  document.body.appendChild(ptr);
+  const PULL = 72, MAX = 120;
+  let refreshing = false;
+  function showPull(d, armed) {
+    ptr.style.setProperty('--d', Math.min(d, MAX) + 'px');
+    ptr.style.setProperty('--r', Math.round(Math.min(d, MAX) * 3) + 'deg');
+    ptr.classList.toggle('armed', armed); ptr.classList.add('on');
+    if (!ptr.firstChild.innerHTML) ptr.firstChild.innerHTML = U.icon('sync');
+    ptr.lastChild.textContent = t(armed ? 'Release to refresh' : 'Pull to refresh');
+  }
+  function hidePull() { ptr.classList.remove('on', 'armed', 'busy'); ptr.style.removeProperty('--d'); }
+  const withTimeout = (p, ms) => Promise.race([Promise.resolve(p).catch(() => {}), new Promise(r => setTimeout(r, ms))]);
+  async function refresh() {
+    if (refreshing) return; refreshing = true;
+    ptr.classList.add('busy'); ptr.classList.remove('armed'); ptr.lastChild.textContent = t('Refreshing…');
+    try { if (navigator.vibrate) navigator.vibrate(12); } catch {}
+    const jobs = [];
+    if (window.Cloud && Cloud.user && Cloud.user() && Cloud.syncNow) jobs.push(Cloud.syncNow());
+    if (window.GCal && GCal.status && GCal.status().connected && GCal.syncNow) jobs.push(GCal.syncNow());
+    if (window.Mail && Mail.load) jobs.push(Mail.load(true));
+    await withTimeout(Promise.all(jobs.map(j => Promise.resolve(j).catch(() => {}))), 12000);
+    try { if (window.App && App.render) App.render(); } catch {}
+    refreshing = false; hidePull();
+    U.toast(navigator.onLine === false ? t('No internet connection.') : t('Up to date'));
+  }
+
+  // ---------- swipe left / right to move between the main sections ----------
+  const ORDER = TABS.map(([id]) => id);
+  const noSwipe = (el) => {
+    for (let n = el; n && n !== document.body; n = n.parentElement) {
+      if (n.matches && n.matches('input, textarea, select, button.hdot, [contenteditable=true], canvas, .page, .sheet-wrap, .tray, .no-swipe, .modal, .side')) return true;
+      if (n.scrollWidth > n.clientWidth + 4) { const ox = getComputedStyle(n).overflowX; if (ox === 'auto' || ox === 'scroll') return true; }
+    }
+    return false;
+  };
+  function go(dir) {
+    const i = ORDER.indexOf(cur()); if (i < 0) return;
+    const j = i + dir; if (j < 0 || j >= ORDER.length) return false;
+    const v = view();
+    v.classList.remove('sw-in-l', 'sw-in-r'); void v.offsetWidth;
+    location.hash = '#' + ORDER[j];
+    v.classList.add(dir > 0 ? 'sw-in-r' : 'sw-in-l');
+    setTimeout(() => v.classList.remove('sw-in-l', 'sw-in-r'), 320);
+    return true;
+  }
+
+  // one touch handler for both gestures: it decides after the first few pixels
+  let g = null;
+  document.addEventListener('touchstart', (e) => {
+    if (refreshing || e.touches.length !== 1 || blocked()) { g = null; return; }
+    const v = view(); if (!v || !v.contains(e.target)) { g = null; return; }
+    const p = e.touches[0];
+    g = { x: p.clientX, y: p.clientY, mode: '', top: v.scrollTop <= 0, swipe: ORDER.includes(cur()) && !noSwipe(e.target), dx: 0, dy: 0 };
+  }, { passive: true });
+  document.addEventListener('touchmove', (e) => {
+    if (!g) return;
+    const p = e.touches[0]; g.dx = p.clientX - g.x; g.dy = p.clientY - g.y;
+    if (!g.mode) {
+      if (Math.abs(g.dx) < 10 && Math.abs(g.dy) < 10) return;
+      if (g.top && g.dy > 0 && Math.abs(g.dy) > Math.abs(g.dx) * 1.3) g.mode = 'pull';
+      else if (g.swipe && Math.abs(g.dx) > Math.abs(g.dy) * 1.6) g.mode = 'swipe';
+      else { g = null; return; }
+    }
+    if (g.mode === 'pull') {
+      if (view().scrollTop > 0) { g = null; hidePull(); return; }
+      if (e.cancelable) e.preventDefault();
+      const d = g.dy * 0.55; showPull(d, d >= PULL);
+    } else if (g.mode === 'swipe') {
+      if (e.cancelable) e.preventDefault();
+      const i = ORDER.indexOf(cur()), edge = (g.dx > 0 && i === 0) || (g.dx < 0 && i === ORDER.length - 1);
+      const v = view(); v.style.transition = 'none';
+      v.style.transform = `translateX(${g.dx * (edge ? 0.15 : 0.45)}px)`; v.style.opacity = String(1 - Math.min(Math.abs(g.dx) / 900, 0.35));
+    }
+  }, { passive: false });
+  function endTouch() {
+    if (!g) return;
+    const s = g; g = null;
+    if (s.mode === 'pull') { if (s.dy * 0.55 >= PULL) refresh(); else hidePull(); }
+    else if (s.mode === 'swipe') {
+      const v = view(); v.style.transition = 'transform .2s ease, opacity .2s ease'; v.style.transform = ''; v.style.opacity = '';
+      setTimeout(() => { v.style.transition = ''; }, 220);
+      if (Math.abs(s.dx) > Math.min(110, window.innerWidth * 0.25)) go(s.dx < 0 ? 1 : -1);
+    }
+  }
+  document.addEventListener('touchend', endTouch, { passive: true });
+  document.addEventListener('touchcancel', () => { if (g && g.mode === 'pull') hidePull(); if (g && g.mode === 'swipe') { const v = view(); v.style.transform = ''; v.style.opacity = ''; } g = null; }, { passive: true });
+  window.YliopGestures = { refresh, go }; // used by the tests
   // The app is not in the foreground: when it comes back, sync straight away.
   document.addEventListener('visibilitychange', () => { if (!document.hidden && window.Cloud && Cloud.user && Cloud.user()) Cloud.syncNow && Cloud.syncNow(); });
 })();

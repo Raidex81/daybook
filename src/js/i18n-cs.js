@@ -1,6 +1,22 @@
 // Čeština
 'use strict';
 I18N.dict.cs = {
+  "Pull to refresh": "Stáhni dolů pro obnovení",
+  "Release to refresh": "Pusť pro obnovení",
+  "Refreshing…": "Obnovuji…",
+  "Up to date": "Aktuální",
+  "Important emails": "Důležité e-maily",
+  "Sign in to Yliop (Settings) to see the summaries of your important emails here.": "Přihlas se do Yliop (Nastavení) a uvidíš tu shrnutí svých důležitých e-mailů.",
+  "Loading…": "Načítám…",
+  "No important emails right now.": "Teď žádné důležité e-maily.",
+  "(no subject)": "(bez předmětu)",
+  "No summary.": "Bez shrnutí.",
+  "Open in Gmail": "Otevřít v Gmailu",
+  "Seen": "Viděno",
+  "Could not load your emails right now.": "E-maily se teď nepodařilo načíst.",
+  "No internet connection.": "Bez připojení k internetu.",
+  "Could not save. Try again.": "Nepodařilo se uložit. Zkus to znovu.",
+  "Yesterday": "Včera",
   "Your life in one place": "Tvůj život na jednom místě",
   "A new version is being prepared. Try again in a few minutes.": "Připravuje se nová verze. Zkus to znovu za pár minut.",
   "No internet connection. Yliop will check again later.": "Bez připojení k internetu. Yliop to zkusí později znovu.",

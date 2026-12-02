@@ -1,6 +1,22 @@
 // Português (Portugal)
 'use strict';
 I18N.dict.pt = {
+  "Pull to refresh": "Puxa para atualizar",
+  "Release to refresh": "Larga para atualizar",
+  "Refreshing…": "A atualizar…",
+  "Up to date": "Atualizado",
+  "Important emails": "Emails importantes",
+  "Sign in to Yliop (Settings) to see the summaries of your important emails here.": "Inicia sessão no Yliop (Definições) para ver aqui os resumos dos teus emails importantes.",
+  "Loading…": "A carregar…",
+  "No important emails right now.": "Sem emails importantes de momento.",
+  "(no subject)": "(sem assunto)",
+  "No summary.": "Sem resumo.",
+  "Open in Gmail": "Abrir no Gmail",
+  "Seen": "Já vi",
+  "Could not load your emails right now.": "Não foi possível carregar os emails agora.",
+  "No internet connection.": "Sem ligação à internet.",
+  "Could not save. Try again.": "Não foi possível guardar. Tenta de novo.",
+  "Yesterday": "Ontem",
   "Your life in one place": "A tua vida num só lugar",
   "A new version is being prepared. Try again in a few minutes.": "Está a ser preparada uma nova versão. Tenta de novo daqui a uns minutos.",
   "No internet connection. Yliop will check again later.": "Sem ligação à internet. O Yliop volta a procurar mais tarde.",

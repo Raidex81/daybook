@@ -41,6 +41,7 @@ From that day on, the payment shows at the top of **Today** and Yliop sends a co
 - Edits made on two devices at the same time are merged (expenses, payments, list entries… by their id) instead of one copy replacing the other.
 - On the phone the diary and the sign-in are stored encrypted (WebCrypto, AES-256-GCM, a key that can't be read out of the browser). With a PIN (Settings › Security) the key is wrapped with the PIN and nothing opens without it; same lock rules as on the PC.
 - Works offline and updates by itself: a new version is fetched in the background and used the next time Yliop opens. Built by `scripts/build-mobile.mjs` into `docs/app` (the "Phone app" workflow does it on every push to main).
+- Touch: pull down at the top of a page to refresh (sync, Google Calendar events, important emails); swipe left/right to move between Today, Plans, Expenses and Lists. Turns with the phone: sideways it keeps the bottom bar (slimmer) and shows two columns; tablets get two columns upright and the full PC layout sideways.
 - Only on the PC: the desktop widget, starting with Windows, Google Calendar connection (its events still reach the phone), attachments, the Excel workbook and the backups folder.
 
 ## Security
@@ -96,6 +97,18 @@ One-time setup by the app owner, in Google Cloud Console (console.cloud.google.c
 
 Note: while the Google app is in *Testing*, Google asks people to connect again every 7 days. To remove that limit, publish the app in Google Auth Platform › Audience. Because calendar access is a sensitive permission, Google then reviews it (privacy policy and a short description needed).
 
+## Important emails on the home screen
+
+The home screen has an **Important emails** card. Each row is one important email (school, bank,
+bills, health, people writing to you…). Tap it to read a short summary right there; **Open in Gmail**
+opens that email only if you want to, and **Seen** removes it from the card.
+
+The summaries are written by Alfredo's email assistant into the `email_digest` table of the Yliop
+Supabase project (`supabase/migrations/003_email_digest.sql`). Yliop never reads Gmail itself and
+needs no Gmail permission. Row Level Security lets each account read only its own rows and change
+only the "seen" mark; only the assistant (service role) can add rows. You must be signed in to Yliop
+for the card to show emails; it shows the last 14 days and refreshes every 10 minutes.
+
 ## Download, install and updates
 
 - **Download:** github.com/Raidex81/daybook/releases/latest.: `Yliop-Setup-x.y.z.exe`.
@@ -122,6 +135,7 @@ src/css/app.css         all styles (light/dark, pen mode, print)
 src/js/i18n*.js         English / Português / Čeština
 src/js/store.js         local-first data store
 src/js/cloud.js         Supabase auth, sync and sharing (REST, no SDK)
+src/js/mail.js          Important emails card on the home screen (reads email_digest)
 src/js/views-*.js       the sections
 src/js/stickers.js      sticker pack (SVG → transparent PNG)
 supabase/migrations     database tables, rules and functions
