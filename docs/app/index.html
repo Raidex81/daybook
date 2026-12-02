@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://fnotswtbfgrodraryjlt.supabase.co wss://fnotswtbfgrodraryjlt.supabase.co; font-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'; manifest-src 'self'; worker-src 'self'">
+<meta name="referrer" content="no-referrer">
+<title>Yliop</title>
+<link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="css/mobile.css">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0b1230">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Yliop">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+</head>
+<body>
+<div id="app" class="app">
+  <aside class="side" id="side">
+    <div class="brand">
+      <svg viewBox="0 0 1024 1024" class="brand-mark" aria-hidden="true"><defs><linearGradient id="ylo-bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0b1230"/><stop offset="1" stop-color="#1d0f3f"/></linearGradient><linearGradient id="ylo-a" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#22e4ff"/><stop offset="1" stop-color="#b44dff"/></linearGradient><linearGradient id="ylo-b" x1="1" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff3cac"/><stop offset="1" stop-color="#b44dff"/></linearGradient><linearGradient id="ylo-c" gradientUnits="userSpaceOnUse" x1="512" y1="500" x2="512" y2="770"><stop offset="0" stop-color="#b44dff"/><stop offset="1" stop-color="#5b5cff"/></linearGradient></defs><rect x="32" y="32" width="960" height="960" rx="232" fill="url(#ylo-bg)"/><g stroke-linecap="round" fill="none" stroke-width="96"><path d="M300 270 L512 500" stroke="url(#ylo-a)"/><path d="M724 270 L512 500" stroke="url(#ylo-b)"/><path d="M512 500 L512 770" stroke="url(#ylo-c)"/></g><circle cx="512" cy="500" r="80" fill="#22e4ff" opacity=".25"/><circle cx="512" cy="500" r="40" fill="#fff"/></svg>
+      <div><strong>Yliop</strong><span id="brand-sub">Your life in one place</span></div>
+    </div>
+    <nav id="nav" class="nav" aria-label="Sections"></nav>
+    <div class="side-foot">
+      <button class="sync-pill" id="sync-pill" type="button"><span class="dot"></span><span id="sync-text">On this computer</span></button>
+      <button class="rail-toggle" id="rail-toggle" type="button"></button>
+    </div>
+  </aside>
+  <main class="main">
+    <header class="top">
+      <button class="icon-btn menu-btn" id="menu-btn" type="button" aria-label="Menu"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+      <div class="hello"><h1 id="page-title">Today</h1><p id="page-sub"></p></div>
+      <div id="top-extra" class="top-extra"></div>
+      <div class="search"><input id="search" type="search" placeholder="Search your diary" autocomplete="off"><div id="search-results" class="search-results" hidden></div></div>
+    </header>
+    <nav id="topbar" class="topbar" aria-label="Quick menu"></nav>
+    <div id="update-bar" class="update-bar" hidden></div>
+    <section id="view" class="view" tabindex="-1"></section>
+  </main>
+</div>
+<div id="modal" class="modal" hidden><div class="modal-card" role="dialog" aria-modal="true" id="modal-card"></div></div>
+<div id="toast" class="toast" hidden></div>
+<div id="print-root" class="print-root"></div>
+
+<script src="js/bridge.js"></script>
+<script src="js/config.js"></script>
+<script src="js/i18n.js"></script>
+<script src="js/i18n-pt.js"></script>
+<script src="js/i18n-cs.js"></script>
+<script src="js/util.js"></script>
+<script src="js/data.js"></script>
+<script src="js/store.js"></script>
+<script src="js/cloud.js"></script>
+<script src="js/stickers.js"></script>
+<script src="js/gcal.js"></script>
+<script src="js/views-plan.js"></script>
+<script src="js/views-money.js"></script>
+<script src="js/bills.js"></script>
+<script src="js/widget-feed.js"></script>
+<script src="js/lock.js"></script>
+<script src="js/recover.js"></script>
+<script src="js/views-food.js"></script>
+<script src="js/views-more.js"></script>
+<script src="js/app.js"></script>
+<script src="js/mobile.js"></script>
+</body>
+</html>

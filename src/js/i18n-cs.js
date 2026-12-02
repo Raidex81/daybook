@@ -706,7 +706,23 @@ I18N.dict.cs = {
   "Nothing matches. Try other words or a longer period.": "Nic neodpovídá. Zkus jiná slova nebo delší období.",
   "Edit everything": "Upravit vše",
   "Category changed to {c}": "Kategorie změněna na {c}",
-  "Edit entry": "Upravit záznam"
+  "Edit entry": "Upravit záznam",
+  "Plans": "Plány",
+  "Allow notifications": "Povolit oznámení",
+  "Allowed": "Povoleno",
+  "Already use Yliop on your PC?": "Už používáš Yliop na PC?",
+  "Android (Chrome): menu ⋮ › Install app (or Add to home screen). iPhone (Safari): Share › Add to Home Screen. It then opens like an app.": "Android (Chrome): menu ⋮ › Nainstalovat aplikaci (nebo Přidat na plochu). iPhone (Safari): Sdílet › Přidat na plochu. Pak se otevírá jako aplikace.",
+  "Blocked in the phone settings": "Zablokováno v nastavení telefonu",
+  "Every time Yliop on your PC gets better, the phone version updates too. Nothing to install.": "Kdykoli se Yliop na PC zlepší, aktualizuje se i verze v telefonu. Nic se neinstaluje.",
+  "Google Calendar is connected on your PC. What it brings into Yliop reaches this phone through your account.": "Google Kalendář je připojený na PC. Co přinese do Yliopu, dorazí do telefonu přes tvůj účet.",
+  "Payment reminders appear on this phone while Yliop is open. Your PC keeps reminding you every day as well.": "Připomínky plateb se zobrazují v telefonu, když je Yliop otevřený. PC ti je dál připomíná každý den.",
+  "Put it on the home screen": "Dej ho na plochu",
+  "Same diary as your PC": "Stejný deník jako na PC",
+  "Sign in and bring my diary": "Přihlásit se a přenést můj deník",
+  "Sign in under People & sharing with the same account as on your PC. Everything syncs both ways: plans, expenses, payments, lists, menus and settings.": "Přihlas se v Lidé a sdílení stejným účtem jako na PC. Vše se synchronizuje oběma směry: plány, výdaje, platby, seznamy, jídelníčky a nastavení.",
+  "This browser cannot show notifications.": "Tento prohlížeč neumí zobrazovat oznámení.",
+  "Updates by itself": "Aktualizuje se sám",
+  "Yliop on your phone": "Yliop v telefonu"
 };
 
 I18N.content.cs = {

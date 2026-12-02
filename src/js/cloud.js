@@ -78,7 +78,7 @@ window.Cloud = (() => {
   // 1) send the email; Yliop remembers which address it asked for (2 hours).
   async function resetPassword(email) {
     const em = String(email || '').trim().toLowerCase();
-    await raw('/auth/v1/recover?redirect_to=' + encodeURIComponent('yliop://reset'), { method: 'POST', body: { email: em }, auth: false });
+    await raw('/auth/v1/recover?redirect_to=' + encodeURIComponent(api.authRedirect || 'yliop://reset'), { method: 'POST', body: { email: em }, auth: false });
     await api.auth.recoveryStart(em);
   }
   // 2) the link from the email (opened by Windows, or pasted): returns a short-lived recovery session.
@@ -147,6 +147,8 @@ window.Cloud = (() => {
     syncing = (async () => {
       setStatus('syncing');
       try {
+        await pull();                 // first see what the other devices changed (merged into local edits)
+        Store.ensureSettingsItem();   // settings follow the account to every device
         await push();
         await pull();
         await reconcile(); // drops things someone stopped sharing with you

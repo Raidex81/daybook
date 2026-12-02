@@ -700,7 +700,23 @@ I18N.dict.pt = {
   "Nothing matches. Try other words or a longer period.": "Nada corresponde. Experimenta outras palavras ou um período maior.",
   "Edit everything": "Editar tudo",
   "Category changed to {c}": "Categoria mudada para {c}",
-  "Edit entry": "Editar registo"
+  "Edit entry": "Editar registo",
+  "Plans": "Planos",
+  "Allow notifications": "Permitir notificações",
+  "Allowed": "Permitidas",
+  "Already use Yliop on your PC?": "Já usas o Yliop no PC?",
+  "Android (Chrome): menu ⋮ › Install app (or Add to home screen). iPhone (Safari): Share › Add to Home Screen. It then opens like an app.": "Android (Chrome): menu ⋮ › Instalar app (ou Adicionar ao ecrã principal). iPhone (Safari): Partilhar › Adicionar ao ecrã principal. Depois abre como uma app.",
+  "Blocked in the phone settings": "Bloqueadas nas definições do telemóvel",
+  "Every time Yliop on your PC gets better, the phone version updates too. Nothing to install.": "Sempre que o Yliop do PC melhora, a versão do telemóvel atualiza-se também. Não há nada a instalar.",
+  "Google Calendar is connected on your PC. What it brings into Yliop reaches this phone through your account.": "O Google Calendar está ligado no PC. O que ele traz para o Yliop chega a este telemóvel através da tua conta.",
+  "Payment reminders appear on this phone while Yliop is open. Your PC keeps reminding you every day as well.": "Os lembretes de pagamento aparecem neste telemóvel enquanto o Yliop está aberto. O PC continua a lembrar-te todos os dias.",
+  "Put it on the home screen": "Põe-no no ecrã principal",
+  "Same diary as your PC": "O mesmo diário do PC",
+  "Sign in and bring my diary": "Iniciar sessão e trazer o meu diário",
+  "Sign in under People & sharing with the same account as on your PC. Everything syncs both ways: plans, expenses, payments, lists, menus and settings.": "Inicia sessão em Pessoas e partilha com a mesma conta do PC. Tudo se sincroniza nos dois sentidos: planos, despesas, pagamentos, listas, ementas e definições.",
+  "This browser cannot show notifications.": "Este navegador não consegue mostrar notificações.",
+  "Updates by itself": "Atualiza-se sozinho",
+  "Yliop on your phone": "O Yliop no telemóvel"
 };
 
 I18N.content.pt = {

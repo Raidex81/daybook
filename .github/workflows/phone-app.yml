@@ -1,0 +1,38 @@
+# Keeps Yliop on the phone (docs/app, GitHub Pages) the same as the PC app: every push to main
+# that changes the app rebuilds it; phones pick the new version up by themselves.
+name: Phone app
+
+on:
+  push:
+    branches: [main]
+    paths: ["src/**", "mobile/**", "scripts/build-mobile.mjs", "package.json"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+
+concurrency:
+  group: phone-app
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node scripts/build-mobile.mjs
+      - name: Publish if it changed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git add -A docs
+          if git diff --cached --quiet; then echo "Phone app already up to date"; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Phone app: rebuilt from $(git rev-parse --short HEAD)"
+          git push origin HEAD:main
+          gh api -X POST "repos/${{ github.repository }}/pages/builds" > /dev/null || echo "::notice::Pages will rebuild on its own"

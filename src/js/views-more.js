@@ -410,9 +410,11 @@ V.settings = {
         <label class="f">${esc(t('Theme'))}</label><div class="seg" style="margin-top:6px">${[['light', t('Light')], ['dark', t('Dark')], ['system', t('Same as computer')]].map(([k, l]) => `<button class="${s.theme === k ? 'on' : ''}" data-theme="${k}">${esc(l)}</button>`).join('')}</div>`}</div>
       ${window.daybook.lock ? Lock.card() : ''}
       <div class="card"><h2>${esc(t('Save a copy'))}</h2><p class="small muted">${esc(t('Yliop saves as you type and keeps a daily backup of the last 14 days. You can also save your whole diary to a file and open it on another computer.'))}</p>
-        <div class="row"><button class="btn" data-export>${icon('down')}${esc(t('Save a copy'))}</button><button class="btn" data-import>${esc(t('Open a copy'))}</button><button class="btn ghost" data-backups>${esc(t('Automatic backups'))}</button></div></div>
-      <div class="card" id="gcal-card"><h2>${icon('calendar')} Google Calendar</h2>${gcalCard()}</div>
-      <div class="card"><h2>${esc(t('Reminders'))}</h2><p class="small muted">${esc(t('Payment reminders appear as computer notifications while Yliop is open. Opening it when the computer starts makes sure you get them.'))}</p>
+        <div class="row"><button class="btn" data-export>${icon('down')}${esc(t('Save a copy'))}</button><button class="btn" data-import>${esc(t('Open a copy'))}</button>${U.WEB ? '' : `<button class="btn ghost" data-backups>${esc(t('Automatic backups'))}</button>`}</div></div>
+      ${U.WEB ? `<div class="card"><h2>${icon('calendar')} Google Calendar</h2><p class="small muted">${esc(t('Google Calendar is connected on your PC. What it brings into Yliop reaches this phone through your account.'))}</p></div>` : `<div class="card" id="gcal-card"><h2>${icon('calendar')} Google Calendar</h2>${gcalCard()}</div>`}
+      ${U.WEB ? `      <div class="card"><h2>${esc(t('Reminders'))}</h2><p class="small muted">${esc(t('Payment reminders appear on this phone while Yliop is open. Your PC keeps reminding you every day as well.'))}</p>
+        <button class="btn" data-notif>${icon('bell')}${esc(t('Allow notifications'))}</button> <span class="small muted" id="notif-st"></span></div>
+` : `      <div class="card"><h2>${esc(t('Reminders'))}</h2><p class="small muted">${esc(t('Payment reminders appear as computer notifications while Yliop is open. Opening it when the computer starts makes sure you get them.'))}</p>
         <label class="choice"><input type="checkbox" id="s-autostart">${esc(t('Open Yliop when the computer starts (minimised)'))}</label>
         <h3 style="margin-top:14px">${esc(t('Desktop widget'))}</h3><p class="small muted">${esc(t('A small window on your desktop with the next payments, events and tasks, and when. Drag it by the top bar to move it.'))}</p>
         <label class="choice"><input type="checkbox" id="s-widget">${esc(t('Show the widget on the desktop'))}</label>
@@ -420,6 +422,7 @@ V.settings = {
         <label class="f" style="margin-top:10px">${esc(t('Widget theme'))}</label><div class="wthemes">${WidgetFeed.THEMES.map(([id, name, a1, a2, bg]) => `<button class="wtheme ${(s.widgetTheme || 'neon') === id ? 'on' : ''}" data-wtheme="${id}" style="--a1:${a1};--a2:${a2};--bg:${bg}" aria-label="${esc(name)}"><span></span>${esc(name)}</button>`).join('')}</div></div>
       <div class="card"><h2>${esc(t('Updates'))}</h2><p class="small muted" id="upd-text">${esc(updText())}</p>
         <div class="row"><button class="btn" data-upd-check>${icon('sync')}${esc(t('Check for updates'))}</button>${['ready', 'manual'].includes(Updates.get().state) ? `<button class="btn pri" data-upd-go>${esc(Updates.get().state === 'ready' ? t('Restart and update') : t('Download'))}</button>` : ''}</div></div>
+`}
       <div class="card"><h2>${esc(t('Start again'))}</h2><button class="btn" data-setup>${esc(t('Run the welcome setup again'))}</button> <span class="small muted" id="ver"></span></div>
     </div></div>`;
     const save = (patch) => Store.setSettings(patch);
@@ -465,9 +468,15 @@ V.settings = {
         if (o) { Store.importAll(o); U.toast(t('Copy opened and merged into your diary')); }
       } catch (err) { U.toast(err.message); }
     };
-    el.querySelector('[data-backups]').onclick = () => window.daybook.openBackups();
+    const bk = el.querySelector('[data-backups]'); if (bk) bk.onclick = () => window.daybook.openBackups();
     el.querySelector('[data-setup]').onclick = () => { save({ setupDone: false }); };
     bindGcal(el);
+    const nb = el.querySelector('[data-notif]');
+    if (nb) {
+      const st = () => { const q = el.querySelector('#notif-st'); if (q) q.textContent = !('Notification' in window) ? t('This browser cannot show notifications.') : Notification.permission === 'granted' ? t('Allowed') : Notification.permission === 'denied' ? t('Blocked in the phone settings') : ''; };
+      st(); nb.onclick = async () => { try { await Notification.requestPermission(); } catch {} st(); };
+    }
+    if (!U.WEB) {
     const wgOn = el.querySelector('#s-widget'), wgTop = el.querySelector('#s-widget-top');
     if (window.daybook.widget) {
       const show = (st) => { wgOn.checked = !!st.on; wgTop.checked = !!st.top; wgTop.disabled = !st.on; };
@@ -480,6 +489,7 @@ V.settings = {
     if (window.daybook.autoStart) { window.daybook.autoStart.get().then(on => { as.checked = !!on; }).catch(() => { as.disabled = true; }); as.onchange = () => { Store.setSettings({ autoStartSet: true }); window.daybook.autoStart.set(as.checked); }; } else as.disabled = true;
     el.querySelector('[data-upd-check]').onclick = () => { const p = el.querySelector('#upd-text'); p.textContent = t('Checking…'); Updates.check().then(() => { const q = el.querySelector('#upd-text'); if (q) q.textContent = updText(); }); };
     const ug = el.querySelector('[data-upd-go]'); if (ug) ug.onclick = () => window.daybook.installUpdate();
+    }
     window.daybook.info().then(i => { const v = el.querySelector('#ver'); if (v) v.textContent = 'Yliop ' + i.version; }).catch(() => {});
   }
 };
@@ -532,7 +542,11 @@ V.guide = {
     const mac = navigator.platform.toLowerCase().includes('mac');
     const k = mac ? '⌘' : 'Ctrl';
     el.innerHTML = `<div class="cols"><div class="stack">
-      <div class="card tape" style="--c:var(--sun)"><h2>${esc(t('Opening Yliop'))}</h2><ol class="guide-steps">
+      ${U.WEB ? `<div class="card tape" style="--c:var(--sun)"><h2>${esc(t('Yliop on your phone'))}</h2><ol class="guide-steps">
+        <li><div><b>${esc(t('Put it on the home screen'))}</b><p>${esc(t('Android (Chrome): menu ⋮ › Install app (or Add to home screen). iPhone (Safari): Share › Add to Home Screen. It then opens like an app.'))}</p></div></li>
+        <li><div><b>${esc(t('Same diary as your PC'))}</b><p>${esc(t('Sign in under People & sharing with the same account as on your PC. Everything syncs both ways: plans, expenses, payments, lists, menus and settings.'))}</p></div></li>
+        <li><div><b>${esc(t('Updates by itself'))}</b><p>${esc(t('Every time Yliop on your PC gets better, the phone version updates too. Nothing to install.'))}</p></div></li></ol></div>` : ''}
+      <div class="card tape${U.WEB ? ' pc-only' : ''}" style="--c:var(--sun)"><h2>${esc(t('Opening Yliop'))}</h2><ol class="guide-steps">
         <li><div><b>${esc(t('Install once'))}</b><p>${esc(mac ? t('Open the .dmg file and drag Yliop into Applications. The first time, right-click it and choose Open.') : t('Run the Yliop Setup file. It adds Yliop to the Start menu and the desktop.'))}</p></div></li>
         <li><div><b>${esc(t('Open it every day'))}</b><p>${esc(mac ? t('Find Yliop in Launchpad or Applications. Keep it in the Dock.') : t('Click Yliop on the desktop or in the Start menu. Right-click it in the taskbar and pin it.'))}</p></div></li>
         <li><div><b>${esc(t('It starts on Today'))}</b><p>${esc(t('Your plans, habits, routine and menu for the day, all on one page. The tabs on the left take you everywhere else in one click.'))}</p></div></li></ol></div>
@@ -580,6 +594,7 @@ window.renderSetup = function renderSetup(el) {
   ];
   el.innerHTML = `<div class="wizard card"><div class="steps">${steps.map((_, i) => `<i class="${i <= setupStep ? 'on' : ''}"></i>`).join('')}</div>
     <div class="stack">${steps[setupStep]()}</div>
+    ${U.WEB && !setupStep ? `<div class="cloud-first"><p>${esc(t('Already use Yliop on your PC?'))}</p><button class="btn pri" data-cloud>${icon('sync')}${esc(t('Sign in and bring my diary'))}</button></div>` : ''}
     <div class="row" style="margin-top:18px">${setupStep ? `<button class="btn" data-back>${esc(t('Back'))}</button>` : ''}<span class="sp"></span><button class="btn pri" data-next>${esc(setupStep === steps.length - 1 ? t('Start my diary') : t('Next'))}</button></div></div>`;
   const collect = () => {
     if (setupStep === 0) { const l = el.querySelector('#w-lang').value; Store.settings().name = el.querySelector('#w-name').value.trim(); if (l !== s.lang) { const oldDefault = D.CATEGORIES.map(c => t(c)).join('|'); I18N.lang = l; s.lang = l; if (s.categories.join('|') === oldDefault) s.categories = D.CATEGORIES.map(c => t(c)); } }
@@ -591,6 +606,8 @@ window.renderSetup = function renderSetup(el) {
   el.querySelectorAll('[data-acc]').forEach(b => b.onclick = () => { collect(); Store.setSettings({ accent: b.dataset.acc }); });
   el.querySelectorAll('input[name=w-size]').forEach(r => r.onchange = () => { collect(); Store.setSettings({}); });
   const back = el.querySelector('[data-back]'); if (back) back.onclick = () => { collect(); setupStep--; Store.setSettings({}); };
+  const cf = el.querySelector('[data-cloud]');
+  if (cf) cf.onclick = () => { collect(); setupStep = 0; Store.setSettings({ setupDone: true, cloudFirst: true }); location.hash = 'people'; };
   el.querySelector('[data-next]').onclick = () => {
     collect();
     if (setupStep < steps.length - 1) { setupStep++; Store.setSettings({}); return; }

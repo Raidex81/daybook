@@ -230,7 +230,8 @@
     Cloud.init().catch(err => console.warn(err));
     if (window.Recover) Recover.boot();
     if (window.GCal) { GCal.on(() => { if (current === 'settings' && !typing()) schedule(); }); GCal.init().catch(err => console.warn(err)); }
-    if (!Q.wallets().length && Store.settings().setupDone) Store.create('wallet', t('My expenses'), { budget: 0, entries: [], order: 0 });
+    // (a phone that signs in to an existing diary waits for the first sync instead of making an empty wallet)
+    if (!Q.wallets().length && Store.settings().setupDone && !(Store.settings().cloudFirst && !Store.sync().lastPull)) Store.create('wallet', t('My expenses'), { budget: 0, entries: [], order: 0 });
     if (window.daybook.onNav) window.daybook.onNav((h) => { if (location.hash !== '#' + h) location.hash = h; });
     Bills.start();
     WidgetFeed.start();

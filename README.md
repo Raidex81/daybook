@@ -32,6 +32,17 @@ From that day on, the payment shows at the top of **Today** and Yliop sends a co
 
 **Settings › Reminders › Desktop widget** puts a small window on the desktop with what comes next — payments (due ones in red, with a **Paid** button), events and today's tasks — and when. Move it by its top bar; it can stay above other windows. Clicking a row opens Yliop on that page. The widget shows while Yliop is running (it starts minimised with Windows).
 
+## Yliop on the phone
+
+**https://raidex81.github.io/daybook/app/** — open it on the phone, sign in with the same account as on the PC, and add it to the home screen (Android: Chrome menu ⋮ › Install app; iPhone: Safari › Share › Add to Home Screen).
+
+- The same app as on the PC (same code from `src/`), laid out for one hand: a bottom tab bar (Today, Plans, Expenses, Lists, More), bigger touch targets, sheets that slide up from the bottom. Same styles and themes.
+- Same data, both ways, through the Yliop account: plans, expenses, fixed payments, lists, routines, menus, notes — and now also the settings that follow you (name, currency, categories, sections, language).
+- Edits made on two devices at the same time are merged (expenses, payments, list entries… by their id) instead of one copy replacing the other.
+- On the phone the diary and the sign-in are stored encrypted (WebCrypto, AES-256-GCM, a key that can't be read out of the browser). With a PIN (Settings › Security) the key is wrapped with the PIN and nothing opens without it; same lock rules as on the PC.
+- Works offline and updates by itself: a new version is fetched in the background and used the next time Yliop opens. Built by `scripts/build-mobile.mjs` into `docs/app` (the "Phone app" workflow does it on every push to main).
+- Only on the PC: the desktop widget, starting with Windows, Google Calendar connection (its events still reach the phone), attachments, the Excel workbook and the backups folder.
+
 ## Security
 
 - **Encrypted on this computer.** The diary file and its 14 daily backups are encrypted with the Windows account (DPAPI). Copied elsewhere or opened by another Windows user, they can't be read. Older plain files are encrypted the first time 1.9.0 starts. The sign-in tokens (Supabase, Google) were already encrypted the same way, and are never written in clear text.

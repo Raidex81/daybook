@@ -31,6 +31,7 @@ window.U = (() => {
     trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
     share: '<circle cx="8" cy="9" r="3"/><circle cx="17" cy="8" r="2.5"/><path d="M2.5 20c.6-3.4 2.8-5.5 5.5-5.5s4.9 2.1 5.5 5.5M14 14.5c2.8-.6 5.6.9 6.5 4.5"/>',
     edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/>',
+    bell: '<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20a2 2 0 0 0 4 0"/>',
     search: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>',
     print: '<path d="M7 9V3h10v6M7 17H4v-7h16v7h-3M7 14h10v7H7z"/>',
     pdf: '<path d="M6 3h9l4 4v14H6zM14 3v5h5M9 14h6M9 17h4"/>',
@@ -109,5 +110,7 @@ window.U = (() => {
   const csvCell = (v, comma) => { let s = typeof v === 'number' ? (comma ? String(v).replace('.', ',') : String(v)) : String(v ?? ''); return /[",\n;]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
   const toCsv = (rows) => { const comma = I18N.lang !== 'en'; return '﻿' + rows.map(r => r.map(c => csvCell(c, comma)).join(comma ? ';' : ',')).join('\r\n'); };
 
-  return { $, $$, esc, uid, pad, iso, parse, addDays, weekStart, dow, dowLong, monthName, cap, fmtDate, money, debounce, icon, toast, modal, closeModal, ask, b64, toCsv };
+  // true in the phone / browser version (no PC-only features there)
+  const WEB = !!(window.daybook && window.daybook.web);
+  return { WEB, $, $$, esc, uid, pad, iso, parse, addDays, weekStart, dow, dowLong, monthName, cap, fmtDate, money, debounce, icon, toast, modal, closeModal, ask, b64, toCsv };
 })();
