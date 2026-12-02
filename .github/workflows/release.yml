@@ -13,11 +13,15 @@ permissions:
 
 jobs:
   prepare:
-    # Creates the tag and ONE draft release first, so the build uploads into it.
+    # Creates the tag and ONE draft release first; the publish job uploads into exactly that release (by id).
+    # (Looking releases up in the list can lag behind on GitHub, so nothing here depends on the list.)
     runs-on: ubuntu-latest
+    outputs:
+      id: ${{ steps.rel.outputs.id }}
     steps:
       - uses: actions/checkout@v4
-      - name: Create tag and release
+      - name: Create tag and draft release
+        id: rel
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -26,12 +30,19 @@ jobs:
           if ! git rev-parse -q --verify "refs/tags/$V" >/dev/null; then
             git tag "$V" && git push origin "$V"
           fi
-          # Remove any half-finished or duplicate releases for this version, then make a fresh DRAFT.
-          # It stays hidden (so installed apps don't see it) until the build has uploaded.
-          for id in $(gh api "repos/${GITHUB_REPOSITORY}/releases?per_page=100" -q ".[] | select(.tag_name==\"$V\") | .id"); do
+          # A published release for this version (e.g. a half-finished one) is removed, found by its tag.
+          for i in 1 2 3; do
+            id=$(gh api "repos/${GITHUB_REPOSITORY}/releases/tags/$V" -q .id 2>/dev/null) || break
             gh api -X DELETE "repos/${GITHUB_REPOSITORY}/releases/$id"
           done
-          gh release create "$V" --title "Yliop ${V#v}" --notes "Download below: Yliop-Setup-${V#v}.exe (Windows)." --verify-tag --draft
+          # Old drafts for this version (best effort; they are hidden anyway).
+          for id in $(gh api "repos/${GITHUB_REPOSITORY}/releases?per_page=100" -q ".[] | select(.draft and .tag_name==\"$V\") | .id"); do
+            gh api -X DELETE "repos/${GITHUB_REPOSITORY}/releases/$id" || true
+          done
+          # A fresh DRAFT: hidden (installed apps don't see it) until every file is uploaded.
+          id=$(gh api -X POST "repos/${GITHUB_REPOSITORY}/releases" -f tag_name="$V" -f name="Yliop ${V#v}" \
+            -f body="Download below: Yliop-Setup-${V#v}.exe (Windows)." -F draft=true -q .id)
+          echo "id=$id" >> "$GITHUB_OUTPUT"
 
   build:
     needs: prepare
@@ -53,11 +64,18 @@ jobs:
           GID: ${{ secrets.GOOGLE_CLIENT_ID }}
           GSECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
       - run: npm install
-      - name: Build and publish
-        run: npx electron-builder --publish always
+      - name: Build
+        run: npx electron-builder --publish never
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           CSC_IDENTITY_AUTO_DISCOVERY: false
+      - uses: actions/upload-artifact@v4
+        with:
+          name: installer
+          if-no-files-found: error
+          path: |
+            dist/*.exe
+            dist/*.exe.blockmap
+            dist/latest.yml
 
   smoke:
     # Opens the real installed build (packed, with the security fuses on) and checks the page shows.
@@ -84,13 +102,25 @@ jobs:
 
   publish:
     # Only now does the release become visible, with every file in place.
-    needs: [build, smoke]
+    needs: [prepare, build, smoke]
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - name: Publish the release
+      - uses: actions/download-artifact@v4
+        with:
+          name: installer
+          path: out
+      - name: Upload the files and publish the release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ID: ${{ needs.prepare.outputs.id }}
         run: |
-          V="v$(node -p "require('./package.json').version")"
-          gh release edit "$V" --draft=false --latest
+          set -e
+          ls -la out
+          for f in out/*; do
+            n=$(basename "$f")
+            gh api -X POST "https://uploads.github.com/repos/${GITHUB_REPOSITORY}/releases/${ID}/assets?name=${n}" \
+              -H "Content-Type: application/octet-stream" --input "$f" -q .name
+          done
+          have=$(gh api "repos/${GITHUB_REPOSITORY}/releases/${ID}/assets" -q 'length')
+          if [ "$have" -lt 3 ]; then echo "::error::only $have files on the release"; exit 1; fi
+          gh api -X PATCH "repos/${GITHUB_REPOSITORY}/releases/${ID}" -F draft=false -f make_latest=true -q .html_url
