@@ -20,7 +20,13 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 
-import androidx.activity.ComponentActivity;
+import androidx.fragment.app.FragmentActivity;
+import androidx.biometric.BiometricPrompt;
+import androidx.core.content.ContextCompat;
+import android.security.keystore.KeyPermanentlyInvalidatedException;
+import javax.crypto.Cipher;
+import javax.crypto.spec.GCMParameterSpec;
+import java.nio.charset.StandardCharsets;
 import androidx.activity.OnBackPressedCallback;
 import androidx.core.app.NotificationCompat;
 import androidx.core.app.NotificationManagerCompat;
@@ -46,7 +52,7 @@ import java.util.Collections;
  * no mixed content, Safe Browsing on, no remote debugging, and the app's data is excluded from
  * Android backups (see the manifest).
  */
-public class MainActivity extends ComponentActivity {
+public class MainActivity extends FragmentActivity {
     static final String ORIGIN = "https://raidex81.github.io";
     static final String HOME = ORIGIN + "/daybook/app/";
     static final String CHANNEL = "reminders";
@@ -110,7 +116,7 @@ public class MainActivity extends ComponentActivity {
             WebViewCompat.addWebMessageListener(web, "YliopAndroid", Collections.singleton(ORIGIN),
                 (view, message, sourceOrigin, isMainFrame, reply) -> {
                     if (!isMainFrame || !ORIGIN.equals(sourceOrigin.toString().replaceAll("/$", ""))) return;
-                    handle(message, reply);
+                    runOnUiThread(() -> handle(message, reply));
                 });
         }
 
@@ -148,8 +154,48 @@ public class MainActivity extends ComponentActivity {
                     startActivityForResult(i, SAVE);
                     break;
                 }
-                case "caps":
-                    answer(reply, id, "schedule", true);
+                case "caps": {
+                    JSONObject o = new JSONObject().put("id", id).put("schedule", true).put("bio", Bio.available(this))
+                        .put("bioSet", Bio.prefs(this).contains("ct"));
+                    reply.postMessage(o.toString());
+                    break;
+                }
+                case "bioEnroll": {   // encrypt the PIN with the fingerprint-protected key
+                    final String pin = m.optString("pin");
+                    if (!pin.matches("\\d{4,12}")) { answer(reply, id, "ok", false); break; }
+                    try {
+                        Cipher ci = Cipher.getInstance("AES/GCM/NoPadding");
+                        ci.init(Cipher.ENCRYPT_MODE, Bio.newKey());
+                        prompt(ci, "Ativar a impressão digital", "Toca no sensor para ligar o desbloqueio do Yliop", new Done() {
+                            public void ok(Cipher c) throws Exception {
+                                byte[] ct = c.doFinal(pin.getBytes(StandardCharsets.UTF_8));
+                                Bio.prefs(MainActivity.this).edit().putString("iv", Base64.encodeToString(c.getIV(), Base64.NO_WRAP))
+                                    .putString("ct", Base64.encodeToString(ct, Base64.NO_WRAP)).apply();
+                                answer(reply, id, "ok", true);
+                            }
+                            public void no() { Bio.off(MainActivity.this); answer(reply, id, "ok", false); }
+                        });
+                    } catch (Exception e) { Bio.off(this); answer(reply, id, "ok", false); }
+                    break;
+                }
+                case "bioUnlock": {   // fingerprint → the PIN, which the page then checks like a typed PIN
+                    android.content.SharedPreferences bp = Bio.prefs(this);
+                    if (!bp.contains("ct")) { answer(reply, id, "none", true); break; }
+                    try {
+                        Cipher ci = Cipher.getInstance("AES/GCM/NoPadding");
+                        ci.init(Cipher.DECRYPT_MODE, Bio.key(), new GCMParameterSpec(128, Base64.decode(bp.getString("iv", ""), Base64.NO_WRAP)));
+                        final byte[] ct = Base64.decode(bp.getString("ct", ""), Base64.NO_WRAP);
+                        prompt(ci, "Desbloquear o Yliop", "Usa a impressão digital", new Done() {
+                            public void ok(Cipher c) throws Exception { answer(reply, id, "pin", new String(c.doFinal(ct), StandardCharsets.UTF_8)); }
+                            public void no() { answer(reply, id, "cancel", true); }
+                        });
+                    } catch (KeyPermanentlyInvalidatedException e) { Bio.off(this); answer(reply, id, "invalid", true); }
+                    catch (Exception e) { Bio.off(this); answer(reply, id, "invalid", true); }
+                    break;
+                }
+                case "bioOff":
+                    Bio.off(this);
+                    answer(reply, id, "ok", true);
                     break;
                 case "schedule": {   // the next days' reminders, scheduled with the alarm clock
                     org.json.JSONArray items = m.optJSONArray("items");
@@ -173,6 +219,21 @@ public class MainActivity extends ComponentActivity {
                 default: break;
             }
         } catch (Exception e) { /* ignore malformed messages */ }
+    }
+
+    interface Done { void ok(Cipher c) throws Exception; void no(); }
+
+    private void prompt(Cipher cipher, String title, String subtitle, Done done) {
+        BiometricPrompt bp = new BiometricPrompt(this, ContextCompat.getMainExecutor(this), new BiometricPrompt.AuthenticationCallback() {
+            @Override public void onAuthenticationSucceeded(BiometricPrompt.AuthenticationResult r) {
+                try { done.ok(r.getCryptoObject().getCipher()); } catch (Exception e) { done.no(); }
+            }
+            @Override public void onAuthenticationError(int code, CharSequence msg) { done.no(); }
+        });
+        BiometricPrompt.PromptInfo info = new BiometricPrompt.PromptInfo.Builder()
+            .setTitle(title).setSubtitle(subtitle).setNegativeButtonText("Usar o PIN")
+            .setAllowedAuthenticators(Bio.STRONG).setConfirmationRequired(false).build();
+        bp.authenticate(info, new BiometricPrompt.CryptoObject(cipher));
     }
 
     private String permState() {

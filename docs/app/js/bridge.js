@@ -10,7 +10,7 @@
   // Never inside someone else's page (clickjacking).
   if (window.top !== window.self) { document.documentElement.innerHTML = ''; throw new Error('Yliop cannot be framed'); }
 
-  const VERSION = "1.12.0-7b18ad46";
+  const VERSION = "1.13.0-940a21c8";
   const enc = new TextEncoder(), dec = new TextDecoder();
   const b64 = (u8) => btoa(String.fromCharCode(...new Uint8Array(u8)));
   const unb64 = (s) => Uint8Array.from(atob(s), c => c.charCodeAt(0));
@@ -65,7 +65,7 @@
   }
   const ready = () => booted || (booted = boot());
   const isLocked = () => !!lockCfg && !unlocked;
-  const status = () => ({ enabled: !!lockCfg, locked: isLocked(), minutes: lockCfg ? lockCfg.minutes : 0, hide: lockCfg ? lockCfg.hide !== false : true, waitMs: lockCfg ? Math.max(0, (lockCfg.until || 0) - Date.now()) : 0, encrypted: true });
+  const status = () => ({ bio: !!(lockCfg && lockCfg.bio), enabled: !!lockCfg, locked: isLocked(), minutes: lockCfg ? lockCfg.minutes : 0, hide: lockCfg ? lockCfg.hide !== false : true, waitMs: lockCfg ? Math.max(0, (lockCfg.until || 0) - Date.now()) : 0, encrypted: true });
   const guard = () => { if (isLocked()) throw new Error('Yliop is locked'); };
 
   // Re-encrypt everything with a new key (PIN on / changed / off).
@@ -126,6 +126,11 @@
     catch { try { new Notification(title, { body, icon: 'icons/icon-192.png' }); return true; } catch { return false; } }
   }
 
+  let upd = { state: 'idle' }, swReg = null, lastCheck = 0;
+  const updCbs = new Set();
+  const setUpd = (st) => { upd = st; updCbs.forEach(cb => { try { cb(upd); } catch {} }); };
+  async function checkNow() { if (!swReg) return; lastCheck = Date.now(); try { await swReg.update(); } catch {} }
+
   const appUrl = location.origin + location.pathname.replace(/[^/]*$/, '');
   const navCbs = new Set();
 
@@ -159,14 +164,17 @@
           const fixed = await crypto.subtle.importKey('raw', raw, { name: 'AES-GCM' }, false, ['encrypt', 'decrypt']); // keep only a non-extractable copy in memory
           await rekey(fixed);
         }
+        if (o.pin != null && next.bio) { next.bio = false; if (AND) native({ t: 'bioOff' }); }
         if (!next.wrapped) return { ok: false, bad: true };
         await kvSet('lock', next); lockCfg = next; unlocked = true; return { ok: true };
       },
       async off(current) {
         await ready(); if (!lockCfg) return { ok: true };
         try { if (!pinOk(current)) throw 0; dataKey = await unwrapWithPin(lockCfg, current); } catch { return { ok: false, wrong: true }; }
+        if (lockCfg.bio && AND) native({ t: 'bioOff' });
         await rekey(await deviceKey()); await kvDel('lock'); lockCfg = null; unlocked = true; return { ok: true };
       },
+      async setBio(on) { await ready(); if (on) guard(); /* turning it off is allowed while locked (it opens nothing) */ if (!lockCfg) return { ok: false }; lockCfg.bio = !!on; await kvSet('lock', lockCfg); return { ok: true }; },
       async lock() { await ready(); if (lockCfg) { unlocked = false; dataKey = null; } return true; },
       async reset() { await kvClear(); try { (await caches.keys()).forEach(k => caches.delete(k)); } catch {} location.reload(); return true; }
     },
@@ -201,6 +209,13 @@
     // app
     async info() { return { version: VERSION, platform: 'web' }; },
     async notify(o) { return notify(o); },
+    // fingerprint unlock (Android app): the PIN is kept encrypted by a fingerprint-only hardware key
+    biometric: AND ? {
+      async available() { const c = await Promise.race([native({ t: 'caps' }), new Promise(r => setTimeout(() => r(null), 1500))]); return !!(c && c.bio); },
+      async enable(pin) { const r = await native({ t: 'bioEnroll', pin: String(pin || '') }); return !!(r && r.ok); },
+      async unlock() { return native({ t: 'bioUnlock' }); }, // { pin } | { cancel } | { invalid } | { none }
+      async disable() { await native({ t: 'bioOff' }); return true; }
+    } : null,
     // reminders in advance: the Android app schedules them itself (they arrive with Yliop closed)
     async reminderCaps() {
       if (!AND) return null;
@@ -216,10 +231,17 @@
       async state() { if (AND) return (await native({ t: 'permState' })).state; return 'Notification' in window ? Notification.permission : 'unsupported'; },
       async request() { if (AND) return (await native({ t: 'permRequest' })).state; if (!('Notification' in window)) return 'unsupported'; try { return await Notification.requestPermission(); } catch { return Notification.permission; } }
     },
-    async getUpdate() { return { state: 'idle' }; },
-    async checkUpdate() { try { const r = await navigator.serviceWorker.getRegistration(); if (r) await r.update(); } catch {} return { state: 'idle' }; },
-    async installUpdate() { location.reload(); },
-    onUpdate() { return () => {}; },
+    // updates: a new version downloads in the background; "Update" switches to it at once
+    async getUpdate() { return upd; },
+    async checkUpdate() { await checkNow(); return upd; },
+    async installUpdate() {
+      if (swReg && swReg.waiting) {
+        navigator.serviceWorker.addEventListener('controllerchange', () => location.reload(), { once: true });
+        swReg.waiting.postMessage({ type: 'SKIP_WAITING' });
+        setTimeout(() => location.reload(), 4000); // in case the switch is slow
+      } else location.reload();
+    },
+    onUpdate(cb) { updCbs.add(cb); return () => updCbs.delete(cb); },
     onAction() { return () => {}; },
     onNav(cb) { navCbs.add(cb); return () => navCbs.delete(cb); },
     gcal: { async status() { return { configured: false, connected: false, web: true }; }, async connect() { return null; }, async disconnect() { return true; }, async calendars() { return []; }, async list() { return []; }, async insert() { return null; }, async patch() { return null; }, async remove() { return true; }, async upload() { return null; } }
@@ -228,8 +250,17 @@
   // ---------- installable app + silent updates ----------
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('sw.js', { scope: './' }).then((reg) => {
-      // a new version waits until Yliop is closed/reopened (like the PC app); checks every hour
-      setInterval(() => reg.update().catch(() => {}), 3600000);
+      swReg = reg;
+      // a new version that finished downloading waits here until "Update" (or the next start)
+      const watch = (w) => {
+        if (!w) return;
+        const check = () => { if (w.state === 'installed' && navigator.serviceWorker.controller) setUpd({ state: 'ready', version: '' , web: true }); };
+        check(); w.addEventListener('statechange', check);
+      };
+      watch(reg.waiting);
+      reg.addEventListener('updatefound', () => watch(reg.installing));
+      setInterval(checkNow, 3600000);
+      document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - lastCheck > 300000) checkNow(); });
     }).catch(() => {});
     // tapping a notification opens that page
     navigator.serviceWorker.addEventListener('message', (e) => { if (e.data && e.data.nav) navCbs.forEach(cb => cb(e.data.nav)); });

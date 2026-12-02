@@ -752,7 +752,19 @@ I18N.dict.pt = {
   "{x} before": "{x} antes",
   "at": "às",
   "{n} hour": "{n} hora",
-  "{n} hours": "{n} horas"
+  "{n} hours": "{n} horas",
+  "Use fingerprint": "Usar a impressão digital",
+  "Unlock with fingerprint": "Desbloquear com impressão digital",
+  "Fingerprint unlock was not turned on.": "O desbloqueio com impressão digital não foi ligado.",
+  "Fingerprint unlock is on": "Desbloqueio com impressão digital ligado",
+  "Fingerprint unlock turned off": "Desbloqueio com impressão digital desligado",
+  "The fingerprints on this phone changed, so fingerprint unlock was turned off. Type your PIN; you can turn it on again in Settings › Security.": "As impressões digitais deste telemóvel mudaram, por isso o desbloqueio com impressão digital foi desligado. Escreve o PIN; podes voltar a ligá-lo em Definições › Segurança.",
+  "Your diary on this phone is stored encrypted, in a place only Yliop can reach.": "O teu diário neste telemóvel está guardado cifrado, num sítio a que só o Yliop chega.",
+  "A new version of Yliop is ready.": "Há uma nova versão do Yliop pronta.",
+  "Update": "Atualizar",
+  "Yliop update ready": "Atualização do Yliop pronta",
+  "Tap to update now. It takes a second and your diary stays as it is.": "Toca para atualizar já. Demora um segundo e o teu diário fica como está.",
+  "Tap to restart Yliop with the new version ({v}).": "Toca para reiniciar o Yliop com a nova versão ({v})."
 };
 
 I18N.content.pt = {

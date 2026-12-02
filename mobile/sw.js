@@ -18,6 +18,8 @@ self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET' || url.origin !== self.location.origin) return; // cloud & everything else: straight to the network
   e.respondWith(caches.match(e.request, { ignoreSearch: true }).then(hit => hit || fetch(e.request)));
 });
+// "Update" in the app: take over now instead of at the next start
+self.addEventListener('message', (e) => { if (e.data && e.data.type === 'SKIP_WAITING') self.skipWaiting(); });
 self.addEventListener('notificationclick', (e) => {
   e.notification.close();
   const hash = (e.notification.data && e.notification.data.hash) || 'today';

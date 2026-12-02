@@ -759,7 +759,19 @@ I18N.dict.cs = {
   "at": "v",
   "{n} hour": "{n} hodina",
   "{n} hours": "{n} hodin",
-  "{n} hours|few": "{n} hodiny"
+  "{n} hours|few": "{n} hodiny",
+  "Use fingerprint": "Použít otisk prstu",
+  "Unlock with fingerprint": "Odemykat otiskem prstu",
+  "Fingerprint unlock was not turned on.": "Odemykání otiskem prstu se nezapnulo.",
+  "Fingerprint unlock is on": "Odemykání otiskem prstu je zapnuté",
+  "Fingerprint unlock turned off": "Odemykání otiskem prstu vypnuto",
+  "The fingerprints on this phone changed, so fingerprint unlock was turned off. Type your PIN; you can turn it on again in Settings › Security.": "Otisky prstů v tomto telefonu se změnily, proto se odemykání otiskem vypnulo. Zadej PIN; znovu ho zapneš v Nastavení › Zabezpečení.",
+  "Your diary on this phone is stored encrypted, in a place only Yliop can reach.": "Tvůj deník je v tomto telefonu uložený šifrovaně, tam, kam se dostane jen Yliop.",
+  "A new version of Yliop is ready.": "Je připravená nová verze Yliopu.",
+  "Update": "Aktualizovat",
+  "Yliop update ready": "Aktualizace Yliopu je připravená",
+  "Tap to update now. It takes a second and your diary stays as it is.": "Klepni a aktualizuj hned. Trvá to vteřinu a deník zůstane, jak je.",
+  "Tap to restart Yliop with the new version ({v}).": "Klepni a Yliop se restartuje s novou verzí ({v})."
 };
 
 I18N.content.cs = {

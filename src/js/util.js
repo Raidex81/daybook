@@ -31,6 +31,7 @@ window.U = (() => {
     trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
     share: '<circle cx="8" cy="9" r="3"/><circle cx="17" cy="8" r="2.5"/><path d="M2.5 20c.6-3.4 2.8-5.5 5.5-5.5s4.9 2.1 5.5 5.5M14 14.5c2.8-.6 5.6.9 6.5 4.5"/>',
     edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/>',
+    finger: '<path d="M7.5 10.5a4.5 4.5 0 0 1 9 0v2a10 10 0 0 1-1.2 4.8"/><path d="M12 10.5v3a7 7 0 0 1-2.3 5.2"/><path d="M4.6 8.4A8 8 0 0 1 20 10.5v1.5"/><path d="M4 12.5v.5a12 12 0 0 1-.6 3.5"/><path d="M10 14.8a9 9 0 0 1-3.6 4.7"/><path d="M16.8 19.5c.4-1 .7-2.1.9-3.2"/>',
     bell: '<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20a2 2 0 0 0 4 0"/>',
     search: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>',
     print: '<path d="M7 9V3h10v6M7 17H4v-7h16v7h-3M7 14h10v7H7z"/>',

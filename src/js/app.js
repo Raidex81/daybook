@@ -197,13 +197,31 @@
     const show = upd.state === 'ready' || upd.state === 'manual';
     bar.hidden = !show || !Store.settings().setupDone;
     if (!show) return;
-    bar.innerHTML = `${U.icon('sync')}<span>${esc(upd.state === 'ready' ? t('Yliop {v} is ready. It installs by itself when you close Yliop.', { v: upd.version }) : t('Yliop {v} is available.', { v: upd.version }))}</span><span class="sp"></span>
-      <button class="btn pri" data-upd>${esc(upd.state === 'ready' ? t('Restart and update') : t('Download'))}</button><button class="icon-btn" data-upd-x aria-label="${esc(t('Close'))}">×</button>`;
+    bar.innerHTML = `${U.icon('sync')}<span>${esc(upd.web ? t('A new version of Yliop is ready.') : upd.state === 'ready' ? t('Yliop {v} is ready. It installs by itself when you close Yliop.', { v: upd.version }) : t('Yliop {v} is available.', { v: upd.version }))}</span><span class="sp"></span>
+      <button class="btn pri" data-upd>${esc(upd.web ? t('Update') : upd.state === 'ready' ? t('Restart and update') : t('Download'))}</button><button class="icon-btn" data-upd-x aria-label="${esc(t('Close'))}">×</button>`;
     bar.querySelector('[data-upd]').onclick = () => window.daybook.installUpdate();
     bar.querySelector('[data-upd-x]').onclick = () => { bar.dataset.closed = upd.version; bar.hidden = true; };
   }
   window.Updates = { get: () => upd, check: () => window.daybook.checkUpdate() };
-  if (window.daybook.onUpdate) window.daybook.onUpdate((st) => { upd = st; renderUpdate(); if (current === 'settings' && !typing()) schedule(); });
+  // When an update has downloaded: a notification once per version; tapping it (or "Update") installs it.
+  let notifiedUpd = null, wantInstall = false;
+  function updateArrived() {
+    if (upd.state !== 'ready') return;
+    if (wantInstall) { wantInstall = false; window.daybook.installUpdate(); return; }
+    const key = upd.version || 'web';
+    if (notifiedUpd === key || !window.daybook.notify) return;
+    notifiedUpd = key;
+    window.daybook.notify({ title: t('Yliop update ready'), body: upd.web ? t('Tap to update now. It takes a second and your diary stays as it is.') : t('Tap to restart Yliop with the new version ({v}).', { v: upd.version }), hash: 'update' }).catch(() => {});
+  }
+  // opened from that notification (#update): install as soon as it is ready
+  function updateLink() {
+    if (location.hash !== '#update') return false;
+    history.replaceState(null, '', location.pathname + location.search + '#today');
+    if (upd.state === 'ready') window.daybook.installUpdate(); else wantInstall = true;
+    return true;
+  }
+  window.addEventListener('hashchange', updateLink);
+  if (window.daybook.onUpdate) window.daybook.onUpdate((st) => { upd = st; renderUpdate(); updateArrived(); if (current === 'settings' && !typing()) schedule(); });
 
   // Futuristic styles: the home tiles tilt a little towards the mouse.
   let tilted = null;
@@ -226,7 +244,8 @@
     if (window.daybook.lock) Lock.startIdle();
     Cloud.on(() => { renderSync(); if (current === 'people' && !typing()) schedule(); });
     go();
-    if (window.daybook.getUpdate) window.daybook.getUpdate().then(st => { upd = st || upd; renderUpdate(); }).catch(() => {});
+    updateLink();
+    if (window.daybook.getUpdate) window.daybook.getUpdate().then(st => { upd = st || upd; renderUpdate(); updateArrived(); }).catch(() => {});
     Cloud.init().catch(err => console.warn(err));
     if (window.Recover) Recover.boot();
     if (window.GCal) { GCal.on(() => { if (current === 'settings' && !typing()) schedule(); }); GCal.init().catch(err => console.warn(err)); }
