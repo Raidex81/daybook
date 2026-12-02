@@ -1,0 +1,37 @@
+plugins { id 'com.android.application' }
+
+android {
+    namespace 'app.daybook.diary'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'app.daybook.diary'
+        minSdk 26
+        targetSdk 35
+        versionCode Integer.parseInt(System.getenv('YLIOP_VERSION_CODE') ?: '1')
+        versionName System.getenv('YLIOP_VERSION_NAME') ?: '1.0.0'
+    }
+    signingConfigs {
+        release {
+            storeFile file(System.getenv('YLIOP_KEYSTORE') ?: 'none.jks')
+            storePassword System.getenv('YLIOP_KEYSTORE_PASSWORD')
+            keyAlias 'yliop'
+            keyPassword System.getenv('YLIOP_KEYSTORE_PASSWORD')
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.release
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation 'androidx.webkit:webkit:1.12.1'
+    implementation 'androidx.core:core:1.15.0'
+    implementation 'androidx.activity:activity:1.9.3'
+}

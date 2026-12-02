@@ -79,9 +79,16 @@
   async function readBox(name) { const box = await kvGet(name); if (!box) return undefined; return unseal(dataKey, box); }
   async function writeBox(name, obj) { await kvSet(name, await seal(dataKey, obj)); }
 
+  // ---------- inside the Android app: its native helpers (downloads, notifications) ----------
+  const AND = window.YliopAndroid || null;
+  const waiting = new Map();
+  if (AND) AND.onmessage = (e) => { try { const m = JSON.parse(e.data); const f = waiting.get(m.id); if (f) { waiting.delete(m.id); f(m); } } catch {} };
+  const native = (msg) => new Promise((res) => { const id = Math.random().toString(36).slice(2); waiting.set(id, res); AND.postMessage(JSON.stringify(Object.assign({ id }, msg))); });
+
   // ---------- downloads / file picking ----------
   function download(name, data, type = 'application/octet-stream', base64 = false) {
     const bytes = base64 ? unb64(data) : enc.encode(String(data));
+    if (AND) { let bin = ''; for (let i = 0; i < bytes.length; i += 32768) bin += String.fromCharCode(...bytes.subarray(i, i + 32768)); native({ t: 'save', name: String(name || 'yliop'), mime: type.split(';')[0], b64: btoa(bin) }); return name; }
     const url = URL.createObjectURL(new Blob([bytes], { type }));
     const a = document.createElement('a'); a.href = url; a.download = String(name || 'yliop').replace(/[\\/:*?"<>|]+/g, '-'); a.rel = 'noopener';
     document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 30000);
@@ -111,9 +118,10 @@
 
   // ---------- notifications (through the service worker, so they also show when the app is in the background) ----------
   async function notify(o) {
-    if (!('Notification' in window) || Notification.permission !== 'granted') return false;
     const title = String((o && o.title) || 'Yliop').slice(0, 120), body = String((o && o.body) || '').slice(0, 300);
     const hash = /^[a-z]{2,20}$/.test(String(o && o.hash)) ? o.hash : 'today';
+    if (AND) { const r = await native({ t: 'notify', title, body, hash }); return !!(r && r.ok); }
+    if (!('Notification' in window) || Notification.permission !== 'granted') return false;
     try { const reg = await navigator.serviceWorker.ready; await reg.showNotification(title, { body, icon: 'icons/icon-192.png', badge: 'icons/icon-192.png', data: { hash }, tag: 'yliop-' + hash + '-' + title }); return true; }
     catch { try { new Notification(title, { body, icon: 'icons/icon-192.png' }); return true; } catch { return false; } }
   }
@@ -193,6 +201,11 @@
     // app
     async info() { return { version: VERSION, platform: 'web' }; },
     async notify(o) { return notify(o); },
+    // notification permission: the phone's own (Android app) or the browser's
+    notifyAccess: {
+      async state() { if (AND) return (await native({ t: 'permState' })).state; return 'Notification' in window ? Notification.permission : 'unsupported'; },
+      async request() { if (AND) return (await native({ t: 'permRequest' })).state; if (!('Notification' in window)) return 'unsupported'; try { return await Notification.requestPermission(); } catch { return Notification.permission; } }
+    },
     async getUpdate() { return { state: 'idle' }; },
     async checkUpdate() { try { const r = await navigator.serviceWorker.getRegistration(); if (r) await r.update(); } catch {} return { state: 'idle' }; },
     async installUpdate() { location.reload(); },

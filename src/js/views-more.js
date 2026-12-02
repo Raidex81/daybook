@@ -473,8 +473,10 @@ V.settings = {
     bindGcal(el);
     const nb = el.querySelector('[data-notif]');
     if (nb) {
-      const st = () => { const q = el.querySelector('#notif-st'); if (q) q.textContent = !('Notification' in window) ? t('This browser cannot show notifications.') : Notification.permission === 'granted' ? t('Allowed') : Notification.permission === 'denied' ? t('Blocked in the phone settings') : ''; };
-      st(); nb.onclick = async () => { try { await Notification.requestPermission(); } catch {} st(); };
+      const na = window.daybook.notifyAccess;
+      const show = (v) => { const q = el.querySelector('#notif-st'); if (q) q.textContent = v === 'unsupported' ? t('This browser cannot show notifications.') : v === 'granted' ? t('Allowed') : v === 'denied' ? t('Blocked in the phone settings') : ''; };
+      if (na) na.state().then(show).catch(() => {});
+      nb.onclick = async () => { if (na) show(await na.request().catch(() => 'denied')); };
     }
     if (!U.WEB) {
     const wgOn = el.querySelector('#s-widget'), wgTop = el.querySelector('#s-widget-top');
