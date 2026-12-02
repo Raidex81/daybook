@@ -408,11 +408,12 @@ V.settings = {
         <label class="f">${esc(t('How you write'))}</label><div class="seg" style="margin:6px 0 14px"><button class="${s.mode === 'keyboard' ? 'on' : ''}" data-mode="keyboard">${icon('type')} ${esc(t('Keyboard'))}</button><button class="${s.mode === 'pen' ? 'on' : ''}" data-mode="pen">${icon('pen')} ${esc(t('Pen / touch'))}</button></div>
         ${s.skin && s.skin !== 'classic' ? `<p class="small muted">${esc(t('The style sets the colours. Choose Classic to pick your own colour and light or dark.'))}</p>` : `<label class="f">${esc(t('Colour'))}</label><div class="row" style="margin:6px 0 14px">${D.COLORS.map(c => `<button class="swatch ${s.accent === c ? 'on' : ''}" style="background:${c}" data-acc="${c}" aria-label="${c}"></button>`).join('')}</div>
         <label class="f">${esc(t('Theme'))}</label><div class="seg" style="margin-top:6px">${[['light', t('Light')], ['dark', t('Dark')], ['system', t('Same as computer')]].map(([k, l]) => `<button class="${s.theme === k ? 'on' : ''}" data-theme="${k}">${esc(l)}</button>`).join('')}</div>`}</div>
+      ${Reminders.card()}
       ${window.daybook.lock ? Lock.card() : ''}
       <div class="card"><h2>${esc(t('Save a copy'))}</h2><p class="small muted">${esc(t('Yliop saves as you type and keeps a daily backup of the last 14 days. You can also save your whole diary to a file and open it on another computer.'))}</p>
         <div class="row"><button class="btn" data-export>${icon('down')}${esc(t('Save a copy'))}</button><button class="btn" data-import>${esc(t('Open a copy'))}</button>${U.WEB ? '' : `<button class="btn ghost" data-backups>${esc(t('Automatic backups'))}</button>`}</div></div>
       ${U.WEB ? `<div class="card"><h2>${icon('calendar')} Google Calendar</h2><p class="small muted">${esc(t('Google Calendar is connected on your PC. What it brings into Yliop reaches this phone through your account.'))}</p></div>` : `<div class="card" id="gcal-card"><h2>${icon('calendar')} Google Calendar</h2>${gcalCard()}</div>`}
-      ${U.WEB ? `      <div class="card"><h2>${esc(t('Reminders'))}</h2><p class="small muted">${esc(t('Payment reminders appear on this phone while Yliop is open. Your PC keeps reminding you every day as well.'))}</p>
+      ${U.WEB ? `      <div class="card"><h2>${esc(t('Notifications'))}</h2><p class="small muted">${esc(t('Let Yliop show its reminders on this phone.'))}</p>
         <button class="btn" data-notif>${icon('bell')}${esc(t('Allow notifications'))}</button> <span class="small muted" id="notif-st"></span></div>
 ` : `      <div class="card"><h2>${esc(t('Reminders'))}</h2><p class="small muted">${esc(t('Payment reminders appear as computer notifications while Yliop is open. Opening it when the computer starts makes sure you get them.'))}</p>
         <label class="choice"><input type="checkbox" id="s-autostart">${esc(t('Open Yliop when the computer starts (minimised)'))}</label>
@@ -471,6 +472,7 @@ V.settings = {
     const bk = el.querySelector('[data-backups]'); if (bk) bk.onclick = () => window.daybook.openBackups();
     el.querySelector('[data-setup]').onclick = () => { save({ setupDone: false }); };
     bindGcal(el);
+    Reminders.bind(el);
     const nb = el.querySelector('[data-notif]');
     if (nb) {
       const na = window.daybook.notifyAccess;

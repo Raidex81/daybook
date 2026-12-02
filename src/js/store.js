@@ -39,7 +39,7 @@ window.Store = (() => {
     return clone(mine);
   }
   // Settings that follow the person to every device (look and size stay per device).
-  const SYNCED = ['name', 'currency', 'categories', 'sections', 'lang'];
+  const SYNCED = ['name', 'currency', 'categories', 'sections', 'lang', 'reminders'];
   const syncedSettings = () => Object.fromEntries(SYNCED.map(k => [k, clone(state.settings[k])]));
 
   const defaults = () => ({

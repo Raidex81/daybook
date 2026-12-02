@@ -148,8 +148,16 @@ public class MainActivity extends ComponentActivity {
                     startActivityForResult(i, SAVE);
                     break;
                 }
+                case "caps":
+                    answer(reply, id, "schedule", true);
+                    break;
+                case "schedule": {   // the next days' reminders, scheduled with the alarm clock
+                    org.json.JSONArray items = m.optJSONArray("items");
+                    if (items != null) Scheduler.save(getApplicationContext(), items);
+                    break;
+                }
                 case "notify": {
-                    showNotification(m.optString("title", "Yliop"), m.optString("body", ""), m.optString("hash", "today"));
+                    Notifier.show(this, m.optString("title", "Yliop"), m.optString("body", ""), m.optString("hash", "today"));
                     answer(reply, id, "ok", true);
                     break;
                 }
@@ -175,22 +183,6 @@ public class MainActivity extends ComponentActivity {
     private void answer(JavaScriptReplyProxy reply, String id, String key, Object value) {
         if (reply == null) return;
         try { reply.postMessage(new JSONObject().put("id", id).put(key, value).toString()); } catch (Exception ignored) { }
-    }
-
-    private void showNotification(String title, String body, String hash) {
-        NotificationManager nm = getSystemService(NotificationManager.class);
-        if (Build.VERSION.SDK_INT >= 26 && nm.getNotificationChannel(CHANNEL) == null)
-            nm.createNotificationChannel(new NotificationChannel(CHANNEL, "Lembretes", NotificationManager.IMPORTANCE_DEFAULT));
-        Intent open = new Intent(this, MainActivity.class).putExtra("hash", hash.matches("[a-z]{2,20}") ? hash : "today")
-            .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
-        PendingIntent pi = PendingIntent.getActivity(this, (title + body).hashCode(), open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
-        NotificationCompat.Builder n = new NotificationCompat.Builder(this, CHANNEL)
-            .setSmallIcon(android.R.drawable.ic_popup_reminder)
-            .setContentTitle(title.length() > 120 ? title.substring(0, 120) : title)
-            .setContentText(body.length() > 300 ? body.substring(0, 300) : body)
-            .setStyle(new NotificationCompat.BigTextStyle().bigText(body))
-            .setAutoCancel(true).setContentIntent(pi);
-        try { NotificationManagerCompat.from(this).notify((title + body).hashCode(), n.build()); } catch (SecurityException ignored) { }
     }
 
     @Override

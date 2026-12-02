@@ -18,6 +18,14 @@
   }
   window.addEventListener('hashchange', () => { document.getElementById('app').classList.remove('nav-open'); draw(); });
   const wait = setInterval(() => { if (ready()) { clearInterval(wait); Store.on(() => draw()); draw(); } }, 100);
+  // While typing (keyboard open) hide the bar, and keep the field being typed in visible.
+  const isField = (el) => el && (el.matches('input:not([type=checkbox]):not([type=radio]):not([type=button]):not([type=submit]), textarea, select, [contenteditable=true]'));
+  document.addEventListener('focusin', (e) => {
+    if (!isField(e.target)) return;
+    document.body.classList.add('typing');
+    setTimeout(() => { try { e.target.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch {} }, 300);
+  });
+  document.addEventListener('focusout', () => setTimeout(() => { if (!isField(document.activeElement)) document.body.classList.remove('typing'); }, 120));
   // The app is not in the foreground: when it comes back, sync straight away.
   document.addEventListener('visibilitychange', () => { if (!document.hidden && window.Cloud && Cloud.user && Cloud.user()) Cloud.syncNow && Cloud.syncNow(); });
 })();

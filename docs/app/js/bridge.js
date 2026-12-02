@@ -10,7 +10,7 @@
   // Never inside someone else's page (clickjacking).
   if (window.top !== window.self) { document.documentElement.innerHTML = ''; throw new Error('Yliop cannot be framed'); }
 
-  const VERSION = "1.11.0-72c937a3";
+  const VERSION = "1.12.0-7b18ad46";
   const enc = new TextEncoder(), dec = new TextDecoder();
   const b64 = (u8) => btoa(String.fromCharCode(...new Uint8Array(u8)));
   const unb64 = (s) => Uint8Array.from(atob(s), c => c.charCodeAt(0));
@@ -201,6 +201,16 @@
     // app
     async info() { return { version: VERSION, platform: 'web' }; },
     async notify(o) { return notify(o); },
+    // reminders in advance: the Android app schedules them itself (they arrive with Yliop closed)
+    async reminderCaps() {
+      if (!AND) return null;
+      return Promise.race([native({ t: 'caps' }), new Promise(r => setTimeout(() => r(null), 1500))]); // older app: no answer
+    },
+    schedule(items) {
+      if (!AND) return;
+      const clean = (items || []).slice(0, 60).map(r => ({ id: String(r.id).slice(0, 120), at: Number(r.at), title: String(r.title).slice(0, 120), body: String(r.body).slice(0, 300), hash: /^[a-z]{2,20}$/.test(r.hash) ? r.hash : 'today' }));
+      AND.postMessage(JSON.stringify({ t: 'schedule', id: 'sched', items: clean }));
+    },
     // notification permission: the phone's own (Android app) or the browser's
     notifyAccess: {
       async state() { if (AND) return (await native({ t: 'permState' })).state; return 'Notification' in window ? Notification.permission : 'unsupported'; },

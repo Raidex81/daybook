@@ -7,7 +7,14 @@ body { overscroll-behavior-y: contain; -webkit-tap-highlight-color: transparent;
 
 @media (max-width: 860px) {
   /* the side menu becomes a bottom bar with the main sections; the rest stays in the ☰ menu */
-  .app { padding-bottom: calc(var(--tabbar) + env(safe-area-inset-bottom)); }
+  /* the page scrolls in its own panel: end that panel above the bar, and leave room at the end
+     so the last field or button can always be scrolled fully into view */
+  .app, .main { height: calc(100dvh / var(--zoom, 1) - var(--tabbar) - env(safe-area-inset-bottom)) !important; }
+  .view { padding-bottom: 40px; scroll-padding-bottom: 24px; }
+  .side { bottom: calc(var(--tabbar) + env(safe-area-inset-bottom)) !important; padding-bottom: 16px; }
+  /* typing: the keyboard is open, the bar steps aside and the page gets the whole height */
+  body.typing .mtabs { display: none; }
+  body.typing .app, body.typing .main { height: calc(100dvh / var(--zoom, 1)) !important; }
   .top { padding-top: calc(10px + env(safe-area-inset-top)); position: sticky; top: 0; z-index: 30;
     backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); background: color-mix(in srgb, var(--paper) 82%, transparent); }
   .top .search { display: none; }

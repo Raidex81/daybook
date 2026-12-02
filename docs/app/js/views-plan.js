@@ -108,6 +108,7 @@ window.editPlan = function editPlan(plan, presetDate) {
         <label class="f">${esc(t('From'))}<input class="i" type="time" name="time" value="${esc(p.time)}"></label>
         <label class="f">${esc(t('To'))}<input class="i" type="time" name="end" value="${esc(p.end)}"></label>
       </div>
+      ${window.Reminders ? Reminders.planField(p.remind) : ''}
       ${plan ? '' : `<label class="f">${esc(t('Repeat'))}<select class="i" name="repeat"><option value="0">${esc(t('Does not repeat'))}</option><option value="w4">${esc(t('Every week, 4 times'))}</option><option value="w12">${esc(t('Every week, 12 times'))}</option><option value="m6">${esc(t('Every month, 6 times'))}</option><option value="m12">${esc(t('Every month, 12 times'))}</option></select></label>`}
       <label class="f">${esc(t('Colour'))}${UI.swatches(p.color)}</label>
       <label class="f">${esc(t('Notes'))}<textarea class="i" name="note" maxlength="4000">${esc(p.note)}</textarea></label>
@@ -138,6 +139,7 @@ window.editPlan = function editPlan(plan, presetDate) {
       e.preventDefault();
       const f = new FormData(e.target);
       const data = { date: f.get('date'), time: f.get('time') || '', end: f.get('end') || '', color: f.get('color') || D.COLORS[0], note: f.get('note') || '' };
+      const rm = f.get('remind'); if (rm !== null && rm !== '') data.remind = Number(rm); else if (plan) data.remind = '';
       if (files.length || (p.files && p.files.length)) data.files = files;
       saved = true;
       added.filter(x => !files.includes(x)).forEach(x => window.daybook.files.remove(x.local));

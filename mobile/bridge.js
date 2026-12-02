@@ -201,6 +201,16 @@
     // app
     async info() { return { version: VERSION, platform: 'web' }; },
     async notify(o) { return notify(o); },
+    // reminders in advance: the Android app schedules them itself (they arrive with Yliop closed)
+    async reminderCaps() {
+      if (!AND) return null;
+      return Promise.race([native({ t: 'caps' }), new Promise(r => setTimeout(() => r(null), 1500))]); // older app: no answer
+    },
+    schedule(items) {
+      if (!AND) return;
+      const clean = (items || []).slice(0, 60).map(r => ({ id: String(r.id).slice(0, 120), at: Number(r.at), title: String(r.title).slice(0, 120), body: String(r.body).slice(0, 300), hash: /^[a-z]{2,20}$/.test(r.hash) ? r.hash : 'today' }));
+      AND.postMessage(JSON.stringify({ t: 'schedule', id: 'sched', items: clean }));
+    },
     // notification permission: the phone's own (Android app) or the browser's
     notifyAccess: {
       async state() { if (AND) return (await native({ t: 'permState' })).state; return 'Notification' in window ? Notification.permission : 'unsupported'; },

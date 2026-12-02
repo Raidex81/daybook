@@ -233,7 +233,7 @@
     // (a phone that signs in to an existing diary waits for the first sync instead of making an empty wallet)
     if (!Q.wallets().length && Store.settings().setupDone && !(Store.settings().cloudFirst && !Store.sync().lastPull)) Store.create('wallet', t('My expenses'), { budget: 0, entries: [], order: 0 });
     if (window.daybook.onNav) window.daybook.onNav((h) => { if (location.hash !== '#' + h) location.hash = h; });
-    Bills.start();
+    Bills.start(); if (window.Reminders) Reminders.start();
     WidgetFeed.start();
     if (window.daybook.widget && window.daybook.widget.onChanged) window.daybook.widget.onChanged(() => { if (current === 'settings' && !typing()) schedule(); });
     // "Paid" pressed in the desktop widget: open the same payment form here.
