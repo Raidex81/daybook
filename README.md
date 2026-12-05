@@ -109,6 +109,20 @@ needs no Gmail permission. Row Level Security lets each account read only its ow
 only the "seen" mark; only the assistant (service role) can add rows. You must be signed in to Yliop
 for the card to show emails; it shows the last 14 days and refreshes every 10 minutes.
 
+**Events that came from an email** show a small envelope in *Upcoming events*. Tap one to read that
+email in a popup (subject, sender, date, the text and the names of its attachments), with **Open in
+Gmail** to see it in the inbox. The text comes from the same table (`body` and `attachments`
+columns, `supabase/migrations/004_email_digest_body.sql`).
+
+## What's new (notifications)
+
+Whenever something is added to Yliop from somewhere else — an expense the email assistant recorded,
+an event from Google Calendar, something shared with you, or anything you added on your other
+device — it appears in the **What's new** card on the home screen and as a notification on the phone
+or the computer. Tap the check mark to mark one as seen (or **All seen**); it disappears, and it is
+marked seen on your other devices too. What you add yourself on a device never notifies that device.
+With the PIN set to hide details, notifications only say that there is something new.
+
 ## Download, install and updates
 
 - **Download:** github.com/Raidex81/daybook/releases/latest.: `Yliop-Setup-x.y.z.exe`.

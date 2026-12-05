@@ -230,6 +230,7 @@ V.today = {
     const whenLabel = (p) => p.data.date === day ? (p.data.time || t('Today')) : U.fmtDate(p.data.date, { weekday: 'short', day: 'numeric' }) + (p.data.time ? ' · ' + p.data.time : '');
 
     el.innerHTML = `
+      ${window.News ? News.card() : ''}
       ${Bills.todayCard()}
       ${tiles.length ? `<div class="tiles">${tiles.map(([id, ic, a, b, c]) => `<a class="tile tile-${c}" href="#${id}"><span class="tile-ic">${icon(ic)}</span><span class="tile-tx"><b>${esc(a)}</b><small>${esc(b)}</small></span>${icon('right')}</a>`).join('')}</div>` : ''}
       <div class="dash3">
@@ -237,7 +238,7 @@ V.today = {
           <ul class="checks"${tasksList ? ` data-list="${esc(tasksList.id)}"` : ''}>${tasks.length ? tasks.map((r, i) => taskRow(r, i, tasksList.id, !Store.canEdit(tasksList))).join('') : `<li class="muted">${esc(t('Nothing yet — add your first task below.'))}</li>`}</ul>
           <form class="add-row" id="task-add"><input class="i" placeholder="${esc(t('Add a task'))}" aria-label="${esc(t('Add a task'))}"><button class="btn" data-tip="${esc(t('Add'))}">${icon('plus')}</button></form></div>
         <div class="card dash"><h3>${esc(t('Upcoming events'))}<span class="sp"></span><a class="more-link" href="#plans">${esc(t('See calendar'))} →</a></h3>
-          ${upcoming.length ? `<ul class="events">${upcoming.map(p => `<li><span class="dot" style="background:${esc(p.data.color || '#2f6fed')}"></span><span class="ev-t">${esc(p.title)}</span>${(p.data.files || []).length ? `<button class="icon-btn ev-clip" data-files-of="${esc(p.id)}" title="${esc(t('Attachments'))}: ${esc(p.data.files.map(f => f.name).join(', '))}" aria-label="${esc(t('Attachments'))}">${U.icon('clip')}<small>${p.data.files.length}</small></button>` : ''}<span class="ev-w">${esc(whenLabel(p))}</span></li>`).join('')}</ul>` : `<p class="muted">${esc(t('Nothing planned yet.'))}</p>`}
+          ${upcoming.length ? `<ul class="events">${upcoming.map(p => `<li><span class="dot" style="background:${esc(p.data.color || '#2f6fed')}"></span>${window.Mail && Mail.fromEmail(p) ? `<button type="button" class="ev-t ev-mail" data-ev-mail="${esc(p.id)}" title="${esc(t('See the email'))}">${esc(p.title)} ${icon('mail')}</button>` : `<span class="ev-t">${esc(p.title)}</span>`}${(p.data.files || []).length ? `<button class="icon-btn ev-clip" data-files-of="${esc(p.id)}" title="${esc(t('Attachments'))}: ${esc(p.data.files.map(f => f.name).join(', '))}" aria-label="${esc(t('Attachments'))}">${U.icon('clip')}<small>${p.data.files.length}</small></button>` : ''}<span class="ev-w">${esc(whenLabel(p))}</span></li>`).join('')}</ul>` : `<p class="muted">${esc(t('Nothing planned yet.'))}</p>`}
           <form class="add-row" id="quick"><input class="i" placeholder="${esc(t('Quick add: 18:30 Dentist'))}" aria-label="${esc(t('Quick add'))}"><button class="btn" data-tip="${esc(t('Add'))}">${icon('plus')}</button></form></div>
         <div class="card dash"><h3>${esc(t('Habits this week'))}<span class="sp"></span><a class="more-link" href="#routines">${esc(t('All'))} →</a></h3>
           ${habits.length ? `<div class="hgrid" style="--n:${habits.length}"><span></span>${U.dow().map(d => `<span class="hd">${esc(d.slice(0, 1))}</span>`).join('')}
@@ -256,6 +257,8 @@ V.today = {
     UI.bindChecks(el);
     Bills.bind(el, null);
     if (window.Mail) Mail.bind(el);
+    if (window.News) News.bind(el);
+    el.querySelectorAll('[data-ev-mail]').forEach(b => b.onclick = () => { const p = Store.get(b.dataset.evMail); if (p) Mail.showForPlan(p); });
     el.querySelector('#task-add').onsubmit = (e) => {
       e.preventDefault(); const v = e.target.querySelector('input').value.trim(); if (!v) return;
       const l = specialList('today', t("Today's tasks"));

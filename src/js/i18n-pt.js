@@ -205,6 +205,7 @@ I18N.dict.pt = {
   "For “{dish}”: …": "Para “{dish}”: …",
   "Forgot password?": "Esqueceste a palavra-passe?",
   "Friend's email": "Email do amigo",
+  "Sent by": "De",
   "From": "Das",
   "From {name}": "De {name}",
   "Gifts": "Presentes",
@@ -780,7 +781,25 @@ I18N.dict.pt = {
   "Update": "Atualizar",
   "Yliop update ready": "Atualização do Yliop pronta",
   "Tap to update now. It takes a second and your diary stays as it is.": "Toca para atualizar já. Demora um segundo e o teu diário fica como está.",
-  "Tap to restart Yliop with the new version ({v}).": "Toca para reiniciar o Yliop com a nova versão ({v})."
+  "Tap to restart Yliop with the new version ({v}).": "Toca para reiniciar o Yliop com a nova versão ({v}).",
+  "See the email": "Ver o email",
+  "This event came from an email.": "Este evento veio de um email.",
+  "The text of this email is not in Yliop yet. Open it in Gmail.": "O texto deste email ainda não está no Yliop. Abre-o no Gmail.",
+  "Attachments open in Gmail.": "Os anexos abrem no Gmail.",
+  "What's new": "Novidades",
+  "All seen": "Tudo visto",
+  "And {n} more.": "E mais {n}.",
+  "New list": "Nova lista",
+  "New menu": "Nova ementa",
+  "New recipe": "Nova receita",
+  "New note": "Nova nota",
+  "Something new": "Algo novo",
+  "{who} shared with you": "{who} partilhou contigo",
+  "New income": "Nova receita",
+  "New expense": "Nova despesa",
+  "New in {list}": "Novo em {list}",
+  "Yliop: {n} new things": "Yliop: {n} novidades",
+  "Yliop: something new": "Yliop: há uma novidade"
 };
 
 I18N.content.pt = {

@@ -3,9 +3,9 @@
 // anything from the cloud (those requests always go to the network, untouched).
 // A new version installs in the background and takes over the next time Yliop is opened.
 'use strict';
-const VERSION = "1.14.0-3f411b0a";
+const VERSION = "1.15.0-b9345869";
 const CACHE = 'yliop-' + VERSION;
-const SHELL = ["./","css/app.css","css/mobile.css","js/app.js","js/bills.js","js/cloud.js","js/config.js","js/data.js","js/gcal.js","js/i18n-cs.js","js/i18n-pt.js","js/i18n.js","js/lock.js","js/mail.js","js/recover.js","js/reminders.js","js/stickers.js","js/store.js","js/util.js","js/views-food.js","js/views-money.js","js/views-more.js","js/views-plan.js","js/widget-feed.js","js/mobile.js","icons/apple-touch-icon.png","icons/icon-192.png","icons/icon-512.png","icons/maskable-512.png","manifest.webmanifest","js/bridge.js"];
+const SHELL = ["./","css/app.css","css/mobile.css","js/app.js","js/bills.js","js/cloud.js","js/config.js","js/data.js","js/gcal.js","js/i18n-cs.js","js/i18n-pt.js","js/i18n.js","js/lock.js","js/mail.js","js/news.js","js/recover.js","js/reminders.js","js/stickers.js","js/store.js","js/util.js","js/views-food.js","js/views-money.js","js/views-more.js","js/views-plan.js","js/widget-feed.js","js/mobile.js","icons/apple-touch-icon.png","icons/icon-192.png","icons/icon-512.png","icons/maskable-512.png","manifest.webmanifest","js/bridge.js"];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL.map(f => new Request(f, { cache: 'reload' })))));

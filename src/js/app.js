@@ -241,6 +241,7 @@
       if (Lock.state().locked) { I18N.lang = I18N.detect(); await Lock.show(); }
     }
     await Store.init();
+    if (window.News) News.start();
     if (window.daybook.lock) Lock.startIdle();
     Cloud.on(() => { renderSync(); if (current === 'people' && !typing()) schedule(); });
     go();

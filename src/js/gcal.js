@@ -108,6 +108,7 @@ window.GCal = (() => {
           const byId = {};
           for (const p of all) if (p.data.gcal && p.data.gcal.cal === calId && !p.deleted) byId[p.data.gcal.id] = p;
           let changed = false;
+          const hadLinked = Object.keys(byId).length > 0;
           for (const e of events) {
             const p = byId[e.id];
             if (e.status === 'cancelled') { if (p) { Store.remove(p.id); delete p.data.gcal; changed = true; } continue; }
@@ -117,6 +118,8 @@ window.GCal = (() => {
               const np = Store.create('plan', e.summary || t('Untitled'), Object.assign({ date: f.date, time: f.time, end: f.end, note: e.description, color: '#2f6fed', done: false }, (e.attachments || []).length ? { files: mergeFiles([], e.attachments) } : {}));
               Store.update(np.id, d => { d.gcal = { id: e.id, cal: calId, updated: e.updated, h: hash(np) }; }, { silent: true });
               changed = true;
+              // a new event from Google Calendar is news (not on the very first connection, which brings everything)
+              if (window.News && hadLinked && f.date >= U.iso(new Date())) News.add([{ id: 'i:' + np.id, item: np }], { force: true });
             } else if (p.data.gcal.h === hash(p)) { // not changed here since last sync → take Google's version
               Store.update(p.id, d => { Object.assign(d, f, { note: e.description }); if ((e.attachments || []).length || (d.files || []).some(x => x.url)) d.files = mergeFiles(d.files, e.attachments); }, { silent: true });
               p.title = e.summary || p.title;

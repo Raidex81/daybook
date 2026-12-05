@@ -583,3 +583,24 @@ input.i:focus,select.i:focus,textarea.i:focus{box-shadow:inset 0 2px 3px var(--l
 .rem-row{display:flex;align-items:center;gap:10px;margin:6px 0 14px 38px}
 .rem-row select.i{width:auto;min-width:130px;flex:0 1 auto}
 .lock-bio{margin:4px auto 10px;display:inline-flex;gap:8px}
+
+/* Upcoming events: the ones that came from an email open it */
+.ev-mail{background:none;border:0;padding:0;font:inherit;color:inherit;text-align:left;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+.ev-mail svg{width:15px;height:15px;opacity:.55;flex:none}
+.ev-mail:hover{color:var(--acc)} .ev-mail:hover svg{opacity:1}
+.mail-pop .mail-meta{margin-top:-6px}
+.mail-text{white-space:pre-wrap;word-wrap:break-word;max-height:55vh;overflow:auto;padding:14px 16px;border-radius:14px;background:color-mix(in srgb,var(--ink) 4%,transparent);box-shadow:inset 0 2px 3px var(--lo,rgba(0,0,0,.08));line-height:1.55;margin:10px 0 12px}
+.mail-atts{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:12px}
+.mail-atts b{display:inline-flex;gap:4px;align-items:center;margin-right:4px}
+.mail-atts small{flex-basis:100%}
+
+/* What's new */
+.news-card h3 .badge{margin-left:6px}
+.news li{align-items:center}
+.news .news-ic{display:grid;place-items:center;width:32px;height:32px;border-radius:10px;flex:none;color:var(--acc);background:color-mix(in srgb,var(--acc) 12%,transparent);box-shadow:inset 0 1px 0 var(--hi,rgba(255,255,255,.6))}
+.news .news-ic svg{width:17px;height:17px}
+.news a.ev-t{color:inherit;text-decoration:none;display:flex;flex-direction:column;min-width:0}
+.news a.ev-t small{color:var(--ink2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+:root[data-skin] .news-card{border-color:color-mix(in srgb,var(--glowc) 45%,var(--line))}
+.mail-pop h2{display:flex;gap:10px;align-items:flex-start}
+.mail-pop h2 svg{width:22px;height:22px;flex:none;margin-top:4px;color:var(--acc)}

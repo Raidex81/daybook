@@ -205,6 +205,7 @@ I18N.dict.cs = {
   "For “{dish}”: …": "Na „{dish}“: …",
   "Forgot password?": "Zapomenuté heslo?",
   "Friend's email": "E-mail přítele",
+  "Sent by": "Od",
   "From": "Od",
   "From {name}": "Od: {name}",
   "Gifts": "Dárky",
@@ -787,7 +788,25 @@ I18N.dict.cs = {
   "Update": "Aktualizovat",
   "Yliop update ready": "Aktualizace Yliopu je připravená",
   "Tap to update now. It takes a second and your diary stays as it is.": "Klepni a aktualizuj hned. Trvá to vteřinu a deník zůstane, jak je.",
-  "Tap to restart Yliop with the new version ({v}).": "Klepni a Yliop se restartuje s novou verzí ({v})."
+  "Tap to restart Yliop with the new version ({v}).": "Klepni a Yliop se restartuje s novou verzí ({v}).",
+  "See the email": "Zobrazit e-mail",
+  "This event came from an email.": "Tato událost přišla z e-mailu.",
+  "The text of this email is not in Yliop yet. Open it in Gmail.": "Text tohoto e-mailu zatím v Yliopu není. Otevři ho v Gmailu.",
+  "Attachments open in Gmail.": "Přílohy se otevírají v Gmailu.",
+  "What's new": "Novinky",
+  "All seen": "Vše viděno",
+  "And {n} more.": "A dalších {n}.",
+  "New list": "Nový seznam",
+  "New menu": "Nový jídelníček",
+  "New recipe": "Nový recept",
+  "New note": "Nová poznámka",
+  "Something new": "Něco nového",
+  "{who} shared with you": "{who} s tebou sdílí",
+  "New income": "Nový příjem",
+  "New expense": "Nový výdaj",
+  "New in {list}": "Nové v {list}",
+  "Yliop: {n} new things": "Yliop: {n} novinek",
+  "Yliop: something new": "Yliop: něco nového"
 };
 
 I18N.content.cs = {

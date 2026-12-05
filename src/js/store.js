@@ -39,7 +39,19 @@ window.Store = (() => {
     return clone(mine);
   }
   // Settings that follow the person to every device (look and size stay per device).
-  const SYNCED = ['name', 'currency', 'categories', 'sections', 'lang', 'reminders'];
+  const SYNCED = ['name', 'currency', 'categories', 'sections', 'lang', 'reminders', 'news'];
+  // ---------- what was added (for "What's new") ----------
+  // Things inside an item that have an id (expenses, fixed payments, list entries…).
+  const SUBS = ['entries', 'bills', 'rows'];
+  const subIds = (data) => { const o = {}; for (const k of SUBS) if (Array.isArray(data && data[k])) o[k] = new Set(data[k].filter(x => x && x.id != null).map(x => String(x.id))); return o; };
+  // What this device added itself never counts as news here (even when the news comes back from the other device).
+  function localAdd(ids) {
+    if (!ids.length) return;
+    const l = (state.settings.localAdds || []).concat(ids);
+    state.settings.localAdds = l.slice(-600);
+  }
+  const addHooks = new Set();
+  function onAdded(fn) { addHooks.add(fn); return () => addHooks.delete(fn); }
   const syncedSettings = () => Object.fromEntries(SYNCED.map(k => [k, clone(state.settings[k])]));
 
   const defaults = () => ({
@@ -103,6 +115,7 @@ window.Store = (() => {
   function create(kind, title, data) {
     const it = { id: U.uid(), kind, title: title || '', data: data || {}, owner: me() || null, local_ts: Date.now(), dirty: true, deleted: false, shares: [] };
     state.items[it.id] = it;
+    localAdd(['i:' + it.id]);
     changed({ id: it.id, kind });
     return it;
   }
@@ -112,8 +125,12 @@ window.Store = (() => {
     if (!it) return null;
     if (!canEdit(it)) { U.toast(t('This was shared with you as read-only.')); return it; }
     if (!it.dirty && it.updated_at && it.base === undefined) it.base = clone({ title: it.title, data: it.data });
+    const before = subIds(it.data);
     if (typeof fnOrPatch === 'function') fnOrPatch(it.data, it);
     else { if ('title' in fnOrPatch) it.title = fnOrPatch.title; if (fnOrPatch.data) Object.assign(it.data, fnOrPatch.data); }
+    const after = subIds(it.data), mine = [];
+    for (const k of Object.keys(after)) for (const x of after[k]) if (!(before[k] && before[k].has(x))) mine.push(k + ':' + x);
+    localAdd(mine);
     it.local_ts = Date.now(); it.dirty = true;
     if (!opts.silent) changed({ id, kind: it.kind }); else persist();
     return it;
@@ -135,8 +152,16 @@ window.Store = (() => {
   const raw = () => state.items;
   function mergeRemote(rows) {
     let touched = false;
+    const firstSync = !state.sync.lastPull, added = [];
     for (const r of rows) {
       const local = state.items[r.id];
+      if (!firstSync && !r.deleted && r.kind !== 'settings') {
+        if (!local) added.push({ id: 'i:' + r.id, item: r });
+        else if (!local.deleted) {
+          const had = subIds(local.data), now = subIds(r.data || {});
+          for (const k of Object.keys(now)) for (const x of now[k]) if (!(had[k] && had[k].has(x))) added.push({ id: k + ':' + x, item: r, key: k, obj: (r.data[k] || []).find(o => String(o.id) === x) });
+        }
+      }
       if (local && local.hidden_local) continue;
       if (local && local.dirty && !local.deleted) {
         if (r.deleted) { /* deleted on the other device: that wins over edits here */ }
@@ -161,6 +186,7 @@ window.Store = (() => {
       if (r.kind === 'settings' && r.id === me()) applySettings(r.data || {});
       touched = true;
     }
+    if (added.length) { const mineSet = new Set(state.settings.localAdds || []); const news = added.filter(a => !mineSet.has(a.id)); if (news.length) addHooks.forEach(fn => { try { fn(news); } catch (e) { console.warn(e); } }); }
     if (touched) changed('remote');
   }
   function applySettings(d) {
@@ -195,5 +221,5 @@ window.Store = (() => {
     changed('import');
   }
 
-  return { init, on, settings, setSettings, ensureSettingsItem, merge3, sync, setSync, me, mine, canEdit, all, get, create, update, remove, raw, mergeRemote, markClean, setShares, claimLocal, dropForeign, compact, exportAll, importAll };
+  return { init, on, onAdded, localAdds: () => new Set(state.settings.localAdds || []), settings, setSettings, ensureSettingsItem, merge3, sync, setSync, me, mine, canEdit, all, get, create, update, remove, raw, mergeRemote, markClean, setShares, claimLocal, dropForeign, compact, exportAll, importAll };
 })();

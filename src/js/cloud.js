@@ -247,11 +247,17 @@ window.Cloud = (() => {
     try { return (await req('/rest/v1/email_digest?select=id,thread_id,subject,sender,received_at,summary,tag,gmail_url&seen=eq.false&received_at=gte.' + encodeURIComponent(since) + '&order=received_at.desc&limit=20')) || []; }
     catch (e) { if (e.status === 404) return []; throw e; }
   }
+  // The email behind an event (its Gmail thread id), with its text when the assistant saved it.
+  async function emailByThread(threadId) {
+    if (!session || !/^[0-9a-f]{6,32}$/i.test(String(threadId))) return null;
+    try { const r = await req('/rest/v1/email_digest?select=subject,sender,received_at,summary,body,attachments,gmail_url&thread_id=eq.' + threadId + '&limit=1'); return (r && r[0]) || null; }
+    catch (e) { if (e.status === 404) return null; throw e; }
+  }
   async function markEmailSeen(id) {
     if (!/^[0-9a-f-]{36}$/i.test(String(id))) return;
     await req('/rest/v1/email_digest?id=eq.' + id, { method: 'PATCH', body: { seen: true } });
   }
   const personName = (id) => { const p = people.find(x => x.id === id); return p ? (p.display_name || p.email) : t('Someone'); };
 
-  return { configured, init, on, status: () => status, statusMsg: () => statusMsg, user, signUp, signIn, signOut, resetPassword, parseLink, openRecovery, finishRecovery, changePassword, strongPassword, setDisplayName, syncNow, loadPeople, getPeople, addPerson, removePerson, share, unshare, leave, personName, emails, markEmailSeen };
+  return { configured, init, on, status: () => status, statusMsg: () => statusMsg, user, signUp, signIn, signOut, resetPassword, parseLink, openRecovery, finishRecovery, changePassword, strongPassword, setDisplayName, syncNow, loadPeople, getPeople, addPerson, removePerson, share, unshare, leave, personName, emails, markEmailSeen, emailByThread };
 })();

@@ -32,6 +32,31 @@ window.Mail = (() => {
     }).join('')}</ul>`;
   }
 
+  // ---------- the email behind an event ----------
+  // Events the email assistant created carry the Gmail link in their description.
+  const linkIn = (text) => { const m = String(text || '').match(/https:\/\/mail\.google\.com\/[^\s"'<>]+/); return m ? m[0] : ''; };
+  function threadOf(url) {
+    const dec = url.match(/thread-f:(\d{6,25})/); if (dec) { try { return BigInt(dec[1]).toString(16); } catch { return ''; } }
+    const hex = url.match(/#[a-z]+\/(?:[a-z-]+\/)?([0-9a-f]{12,20})(?:$|[?&/])/i); return hex ? hex[1].toLowerCase() : '';
+  }
+  const fromEmail = (p) => !!linkIn(p && p.data && p.data.note);
+  async function showForPlan(p) {
+    const { esc, icon } = U, url = safeUrl(linkIn(p.data.note)); if (!url) return;
+    const note = String(p.data.note || '').replace(/https:\/\/mail\.google\.com\/\S+/g, '').trim();
+    U.modal(`<div class="mail-pop" id="mail-pop"><h2>${icon('mail')} ${esc(p.title)}</h2><p class="muted">${esc(t('Loading…'))}</p></div>`, () => {});
+    let m = null; try { m = signedIn() ? await Cloud.emailByThread(threadOf(url)) : null; } catch { m = null; }
+    const box = document.getElementById('mail-pop'); if (!box) return;
+    const atts = m && Array.isArray(m.attachments) ? m.attachments.filter(x => typeof x === 'string').slice(0, 30) : [];
+    const date = m && m.received_at ? new Date(m.received_at).toLocaleString(I18N.locale(), { weekday: 'short', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }) : '';
+    box.innerHTML = `<h2>${icon('mail')} ${esc(m && m.subject ? m.subject : p.title)}</h2>
+      ${m ? `<p class="muted mail-meta">${esc(t('Sent by'))} <b>${esc(m.sender)}</b>${date ? ' · ' + esc(date) : ''}</p>` : `<p class="muted mail-meta">${esc(t('This event came from an email.'))}</p>`}
+      <div class="mail-text">${esc(m && m.body ? m.body : (m && m.summary) || note || t('The text of this email is not in Yliop yet. Open it in Gmail.'))}</div>
+      ${atts.length ? `<div class="mail-atts"><b>${icon('clip')} ${esc(t('Attachments'))}</b>${atts.map(a => `<span class="pill">${esc(a)}</span>`).join('')}<small class="muted">${esc(t('Attachments open in Gmail.'))}</small></div>` : ''}
+      <div class="row end"><button type="button" class="btn" data-x>${esc(t('Close'))}</button><button type="button" class="btn pri" data-gm>${icon('open')}${esc(t('Open in Gmail'))}</button></div>`;
+    box.querySelector('[data-x]').onclick = U.closeModal;
+    box.querySelector('[data-gm]').onclick = () => window.daybook.openExternal(m && safeUrl(m.gmail_url) || url);
+  }
+
   function card() {
     if (!(window.Cloud && Cloud.configured)) return '';
     return `<div class="card dash mail-card" id="mail-card"><h3>${U.icon('mail')} ${U.esc(t('Important emails'))}<span class="sp"></span>${list && list.length ? `<span class="badge">${list.length}</span>` : ''}</h3><div class="ml-list">${rows()}</div></div>`;
@@ -79,5 +104,5 @@ window.Mail = (() => {
     }
   }
 
-  return { card, bind, load, _test: { colorOf, safeUrl, when } };
+  return { fromEmail, showForPlan, threadOf, card, bind, load, _test: { colorOf, safeUrl, when } };
 })();
