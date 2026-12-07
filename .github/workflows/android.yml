@@ -5,6 +5,9 @@ name: Android app
 
 on:
   workflow_dispatch:
+  # library updates (Dependabot) are built here first; publishing stays a manual step
+  pull_request:
+    paths: ["android/**"]
 
 permissions:
   contents: write
@@ -42,6 +45,7 @@ jobs:
           grep -iE "verified using|certificate (dn|sha-256)" verify.txt || cat verify.txt
           ls -l "$APK"
       - name: Publish
+        if: github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
