@@ -1,8 +1,46 @@
-# Yliop — your life in one place (first published as Daybook)
+# Yliop — your life in one place
 
-An interactive digital diary for your daily routine, in English, Portuguese and Czech. It keeps plans, routines, expenses, menus, lists and notes in one place, and you can share any of them with the people you choose.
+An interactive digital diary for your daily routine, in English, Portuguese and Czech. It keeps plans,
+routines, expenses, menus, lists and notes in one place, and you can share any of them with the people
+you choose. It runs on Windows, on your phone in the browser, and as an Android app, with the same
+diary everywhere.
 
-Yliop runs on Windows (Electron). All data is saved on the computer first, so it works offline. If you set up a free Supabase project, people can create accounts and share items with each other.
+![Yliop's Today page: your tasks, upcoming events, habits and important emails](screenshots/today.jpg)
+
+All data is saved on the device first, so Yliop works offline. With a Yliop account, your diary is the
+same on the PC and the phone, and you can share any item with other people.
+
+## Get Yliop
+
+| Where | How |
+|---|---|
+| **Windows 10/11** | [Download the latest version](https://github.com/Raidex81/daybook/releases/latest): `Yliop-Setup-x.y.z.exe`. The first time, Windows SmartScreen may warn about an app from an independent developer: click **More info › Run anyway** (only once). |
+| **Phone, in the browser** | Open **[raidex81.github.io/daybook/app](https://raidex81.github.io/daybook/app/)** on the phone and add it to the home screen (Android: Chrome menu ⋮ › Install app; iPhone: Safari › Share › Add to Home Screen). |
+| **Android app** | Open **[raidex81.github.io/daybook/download](https://raidex81.github.io/daybook/download/)** on the phone, tap Download, open `Yliop.apk` and allow the install (Android asks once, because the app doesn't come from Google Play). |
+
+Sign in with the same Yliop account on each one (People & sharing on the PC, Settings on the phone) and
+your diary follows you.
+
+**Updates, by themselves.** On Windows, Yliop downloads each new version in the background and
+installs it when you close it. On the phone and in the Android app, the new version is fetched in the
+background and used the next time Yliop opens. You never reinstall anything to update.
+
+## A look inside
+
+| | |
+|---|---|
+| ![Plans & calendar](screenshots/plans.jpg) | ![Expenses, with fixed payments and spending by category](screenshots/expenses.jpg) |
+| **Plans & calendar**: a month at a glance; click a day to see or add plans. | **Expenses**: wallets, a monthly budget, fixed payments and where the money goes. |
+| ![Routines & habits](screenshots/routines.jpg) | ![Weekly menu](screenshots/menu.jpg) |
+| **Routines & habits**: tick off the steps that repeat, keep your streaks going. | **Weekly menu**: lunch and dinner for each day, and the week's shopping list. |
+
+<p align="center">
+  <img src="screenshots/phone-today.jpg" alt="Yliop on a phone: Today" width="230">
+  <img src="screenshots/phone-expenses.jpg" alt="Yliop on a phone: Expenses" width="230">
+  <img src="screenshots/phone-plans.jpg" alt="Yliop on a phone: Plans & calendar" width="230">
+</p>
+
+*Screenshots made with example data.*
 
 ## What's inside
 
@@ -42,6 +80,7 @@ From that day on, the payment shows at the top of **Today** and Yliop sends a co
 - On the phone the diary and the sign-in are stored encrypted (WebCrypto, AES-256-GCM, a key that can't be read out of the browser). With a PIN (Settings › Security) the key is wrapped with the PIN and nothing opens without it; same lock rules as on the PC.
 - Works offline and updates by itself: a new version is fetched in the background and used the next time Yliop opens. Built by `scripts/build-mobile.mjs` into `docs/app` (the "Phone app" workflow does it on every push to main).
 - Touch: pull down at the top of a page to refresh (sync, Google Calendar events, important emails); swipe left/right to move between Today, Plans, Expenses and Lists. Turns with the phone: sideways it keeps the bottom bar (slimmer) and shows two columns; tablets get two columns upright and the full PC layout sideways.
+- **The Android app** (`android/`, package `app.daybook.diary`) is the same phone app in an app of its own: its own icon, notifications for payments and reminders, and unlocking with your fingerprint instead of the PIN. Its content updates with the phone app, by itself.
 - Only on the PC: the desktop widget, starting with Windows, Google Calendar connection (its events still reach the phone), attachments, the Excel workbook and the backups folder.
 
 ## Security
@@ -62,6 +101,9 @@ From that day on, the payment shows at the top of **Today** and Yliop sends a co
    npm.cmd install
    npm.cmd start
    ```
+
+To build an installer locally without publishing it: `npm.cmd run dist:win`. To publish a new
+version, see **RELEASE.md**.
 
 ## Turn on sharing (one time, about 10 minutes)
 
@@ -123,15 +165,6 @@ or the computer. Tap the check mark to mark one as seen (or **All seen**); it di
 marked seen on your other devices too. What you add yourself on a device never notifies that device.
 With the PIN set to hide details, notifications only say that there is something new.
 
-## Download, install and updates
-
-- **Download:** github.com/Raidex81/daybook/releases/latest.: `Yliop-Setup-x.y.z.exe`.
-- The builds are unsigned. On **Windows**, SmartScreen shows a warning the first time: click "More info › Run anyway".
-- **Updates:** Yliop updates itself; the new version installs when you close it.
-- To publish a new version, see **RELEASE.md**.
-
-To build an installer locally without publishing it: `npm.cmd run dist:win`.
-
 ## Data and backups
 
 - Your diary is saved in `%APPDATA%\Yliop\daybook-data.json` (Windows).
@@ -152,9 +185,14 @@ src/js/cloud.js         Supabase auth, sync and sharing (REST, no SDK)
 src/js/mail.js          Important emails card on the home screen (reads email_digest)
 src/js/views-*.js       the sections
 src/js/stickers.js      sticker pack (SVG → transparent PNG)
+mobile/                 the phone app's own files (layout, service worker, manifest)
+scripts/build-mobile.mjs  builds the phone app from src/ and mobile/ into docs/app
+android/                the Android app (a WebView around the phone app)
+docs/                   GitHub Pages: the phone app (app/), the APK (download/), the site
+screenshots/            the pictures in this README
 supabase/migrations     database tables, rules and functions
 templates/              Excel / Google Sheets workbooks (en, pt, cs)
-.github/workflows       release build for Windows (on version tags)
+.github/workflows       Windows release, phone app, Android app, CodeQL, security upkeep
 tools/make_workbook.py  regenerates the workbooks
 ```
 
