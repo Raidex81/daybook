@@ -19,7 +19,8 @@ self.addEventListener('fetch', (e) => {
   e.respondWith(caches.match(e.request, { ignoreSearch: true }).then(hit => hit || fetch(e.request)));
 });
 // "Update" in the app: take over now instead of at the next start
-self.addEventListener('message', (e) => { if (e.data && e.data.type === 'SKIP_WAITING') self.skipWaiting(); });
+// only Yliop's own pages may ask the new version to take over
+self.addEventListener('message', (e) => { if (e.origin && e.origin !== self.location.origin) return; if (e.data && e.data.type === 'SKIP_WAITING') self.skipWaiting(); });
 self.addEventListener('notificationclick', (e) => {
   e.notification.close();
   const hash = (e.notification.data && e.notification.data.hash) || 'today';
