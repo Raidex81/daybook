@@ -10,7 +10,7 @@
   // Never inside someone else's page (clickjacking).
   if (window.top !== window.self) { document.documentElement.innerHTML = ''; throw new Error('Yliop cannot be framed'); }
 
-  const VERSION = "1.15.1-e195ae1e";
+  const VERSION = "1.15.2-e195ae1e";
   const enc = new TextEncoder(), dec = new TextDecoder();
   const b64 = (u8) => btoa(String.fromCharCode(...new Uint8Array(u8)));
   const unb64 = (s) => Uint8Array.from(atob(s), c => c.charCodeAt(0));
