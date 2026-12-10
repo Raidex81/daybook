@@ -1,7 +1,7 @@
 {
   "name": "daybook",
   "productName": "Yliop",
-  "version": "1.15.1",
+  "version": "1.15.2",
   "description": "Yliop — your life in one place: plans, routines, expenses, menus, lists and notes, shared with the people you choose.",
   "main": "main.js",
   "author": "Alfredo",
@@ -13,7 +13,7 @@
     "release": "electron-builder --win --publish always"
   },
   "devDependencies": {
-    "electron": "45.6.1",
+    "electron": "45.7.0",
     "electron-builder": "26.18.0"
   },
   "build": {

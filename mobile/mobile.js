@@ -125,3 +125,44 @@
   // The app is not in the foreground: when it comes back, sync straight away.
   document.addEventListener('visibilitychange', () => { if (!document.hidden && window.Cloud && Cloud.user && Cloud.user()) Cloud.syncNow && Cloud.syncNow(); });
 })();
+
+// An out-of-date browser engine is the door attackers use most: Chrome fixed its 8th exploited
+// zero-day of 2026 in 157.0.8103.50 (CVE-2026-125350), and Android's WebView a critical bug in
+// 159.0.8154.58 (CVE-2026-147875). The Android app runs inside the phone's WebView, which Android
+// updates on its own (Google Play). Below these versions, a notice asks for the update, once a day.
+// The weekly security task raises these numbers when new exploited bugs are fixed.
+(() => {
+  const MIN_BROWSER = '157.0.8103.50', MIN_WEBVIEW = '159.0.8154.58';
+  const ua = navigator.userAgent, m = ua.match(/Chrome\/(\d+)\.(\d+)\.(\d+)\.(\d+)/);
+  if (!m || (/Edg\/|OPR\//.test(ua) && !/; wv\)/.test(ua))) return;
+  const webview = /; wv\)|YliopAndroid\//.test(ua);
+  const have = m.slice(1).map(Number), need = (webview ? MIN_WEBVIEW : MIN_BROWSER).split('.').map(Number);
+  let old = false;
+  for (let i = 0; i < 4; i++) if (have[i] !== need[i]) { old = have[i] < need[i]; break; }
+  if (!old) return;
+  const today = new Date().toISOString().slice(0, 10);
+  try { if (localStorage.getItem('yl-engine-nag') === today) return; } catch { /* no storage */ }
+  const pt = /^pt/i.test(document.documentElement.lang || navigator.language || '');
+  const url = 'https://play.google.com/store/apps/details?id=com.google.android.webview';
+  setTimeout(() => {
+    const box = document.createElement('div');
+    box.setAttribute('role', 'status');
+    box.style.cssText = 'position:fixed;z-index:200;left:10px;right:10px;bottom:calc(76px + env(safe-area-inset-bottom));display:flex;gap:10px;align-items:center;padding:12px 12px 12px 14px;border-radius:14px;background:var(--card,#fff);color:var(--text,#111);box-shadow:0 8px 30px rgba(0,0,0,.25);border:1px solid var(--line,#ddd);font-size:13px;line-height:1.35';
+    const text = document.createElement('span'); text.style.flex = '1';
+    text.textContent = webview
+      ? (pt ? 'O Android System WebView deste telemóvel está desatualizado e tem falhas de segurança conhecidas. Atualize-o no Google Play.' : "This phone's Android System WebView is out of date and has known security holes. Update it on Google Play.")
+      : (pt ? 'Este navegador está desatualizado e tem falhas de segurança que já estão a ser usadas. Atualize-o.' : 'This browser is out of date, with security holes attackers already use. Please update it.');
+    box.appendChild(text);
+    if (webview) {
+      const go = document.createElement('button'); go.type = 'button'; go.className = 'btn primary sm';
+      go.textContent = pt ? 'Atualizar' : 'Update';
+      go.onclick = () => { try { window.daybook.openExternal(url); } catch { window.open(url, '_blank', 'noopener'); } };
+      box.appendChild(go);
+    }
+    const x = document.createElement('button'); x.type = 'button'; x.className = 'btn ghost sm'; x.textContent = '×';
+    x.setAttribute('aria-label', pt ? 'Mais tarde' : 'Later');
+    x.onclick = () => { box.remove(); try { localStorage.setItem('yl-engine-nag', today); } catch { /* no storage */ } };
+    box.appendChild(x);
+    document.body.appendChild(box);
+  }, 4000);
+})();
