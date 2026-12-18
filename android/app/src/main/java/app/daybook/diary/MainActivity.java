@@ -11,6 +11,7 @@ import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.provider.DocumentsContract;
 import android.util.Base64;
 import android.view.View;
 import android.webkit.ValueCallback;
@@ -265,12 +266,23 @@ public class MainActivity extends FragmentActivity {
             pickCallback = null;
         } else if (code == SAVE) {
             boolean ok = false;
-            if (result == Activity.RESULT_OK && data != null && data.getData() != null && pendingSave != null) {
-                try (OutputStream o = getContentResolver().openOutputStream(data.getData())) { o.write(pendingSave); ok = true; } catch (Exception ignored) { }
+            Uri target = result == Activity.RESULT_OK && data != null ? data.getData() : null;
+            // only a document the system's "Save as" picker just created (never this app's own files)
+            if (target != null && pendingSave != null && "content".equals(target.getScheme())
+                    && DocumentsContract.isDocumentUri(this, target) && !isOwnAuthority(target.getAuthority())) {
+                try (OutputStream o = getContentResolver().openOutputStream(target, "wt")) { if (o != null) { o.write(pendingSave); ok = true; } } catch (Exception ignored) { }
             }
             pendingSave = null;
             answer(replyTo, pendingId, "ok", ok); replyTo = null;
         }
+    }
+
+    // any provider of this app (androidx adds some: <package>.androidx-startup, …) is never a place to save to
+    private boolean isOwnAuthority(String authority) {
+        if (authority == null) return true;
+        String pkg = getPackageName();
+        for (String a : authority.split(";")) if (a.equals(pkg) || a.startsWith(pkg + ".")) return true;
+        return false;
     }
 
     @Override protected void onSaveInstanceState(Bundle out) { super.onSaveInstanceState(out); web.saveState(out); }
