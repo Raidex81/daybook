@@ -1,7 +1,7 @@
 {
   "name": "daybook",
   "productName": "Yliop",
-  "version": "1.15.3",
+  "version": "1.15.4",
   "description": "Yliop — your life in one place: plans, routines, expenses, menus, lists and notes, shared with the people you choose.",
   "main": "main.js",
   "author": "Alfredo",
@@ -80,5 +80,10 @@
   "homepage": "https://github.com/Raidex81/daybook",
   "dependencies": {
     "electron-updater": "6.8.11"
+  },
+  "overrides": {
+    "electron-updater": {
+      "semver": "^7.8.6"
+    }
   }
 }
