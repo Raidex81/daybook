@@ -80,7 +80,9 @@ window.Store = (() => {
     I18N.lang = state.settings.lang || 'en';
   }
 
-  const persist = U.debounce(() => { api.saveData(state).catch(e => U.toast(t('Could not save: {e}', { e: e.message }))); }, 400);
+  const persist = U.debounce(() => { api.saveData(state).catch(e => { if (!/Switching accounts/.test(e.message || '')) U.toast(t('Could not save: {e}', { e: e.message })); }); }, 400);
+  // Saves right away (before switching to another account).
+  const flush = () => api.saveData(state);
   function changed(what) { persist(); listeners.forEach(fn => fn(what)); }
   const on = (fn) => { listeners.add(fn); return () => listeners.delete(fn); };
 
@@ -221,5 +223,5 @@ window.Store = (() => {
     changed('import');
   }
 
-  return { init, on, onAdded, localAdds: () => new Set(state.settings.localAdds || []), settings, setSettings, ensureSettingsItem, merge3, sync, setSync, me, mine, canEdit, all, get, create, update, remove, raw, mergeRemote, markClean, setShares, claimLocal, dropForeign, compact, exportAll, importAll };
+  return { init, flush, on, onAdded, localAdds: () => new Set(state.settings.localAdds || []), settings, setSettings, ensureSettingsItem, merge3, sync, setSync, me, mine, canEdit, all, get, create, update, remove, raw, mergeRemote, markClean, setShares, claimLocal, dropForeign, compact, exportAll, importAll };
 })();

@@ -17,8 +17,11 @@ window.Cloud = (() => {
   const emit = () => listeners.forEach(fn => fn(status, statusMsg));
   const on = (fn) => { listeners.add(fn); return () => listeners.delete(fn); };
   const setStatus = (s, m = '') => { status = s; statusMsg = m; emit(); };
+  // On the PC, tell Yliop which account this diary belongs to, so it can be switched back to later.
+  const register = () => { try { if (session && api.profiles) api.profiles.register({ key: session.user.id, email: session.user.email, name: session.user.name || Store.settings().name || '' }).catch(() => {}); } catch {} };
 
   // ---------- HTTP ----------
+  const locked = () => !!(window.Lock && Lock.state && Lock.state().locked);
   async function raw(path, { method = 'GET', body, headers = {}, auth = true } = {}) {
     const h = { apikey: key, 'Content-Type': 'application/json', ...headers };
     if (auth && session) h.Authorization = 'Bearer ' + session.access_token;
@@ -33,28 +36,52 @@ window.Cloud = (() => {
   }
   async function req(path, opts) {
     if (!session) throw new Error(t('Not signed in'));
+    if (locked()) throw new Error('Yliop is locked'); // the new sign-in couldn't be saved while locked
     if (session.expires_at && Date.now() / 1000 > session.expires_at - 60) await refresh();
     try { return await raw(path, opts); }
     catch (e) { if (e.status === 401) { await refresh(); return raw(path, opts); } throw e; }
   }
+  // The server replaces the refresh token every time it is used, so the new one must reach the disk.
+  // If saving fails (Yliop locked with the PIN, for example), it is kept in memory and saved again
+  // as soon as possible; otherwise the next start would use a dead token and be signed out.
+  let unsaved = false, refreshing = null;
   async function keep(s) {
     session = { access_token: s.access_token, refresh_token: s.refresh_token, expires_at: s.expires_at || (Math.floor(Date.now() / 1000) + (s.expires_in || 3600)), user: { id: s.user.id, email: s.user.email, name: (s.user.user_metadata || {}).display_name || '' } };
-    await api.setSession(session);
+    await saveSession();
   }
-  async function refresh() {
-    try { await keep(await raw('/auth/v1/token?grant_type=refresh_token', { method: 'POST', body: { refresh_token: session.refresh_token }, auth: false })); }
-    catch (e) { if (e.status === 400 || e.status === 401) { await signOut(true); } throw e; }
+  async function saveSession() {
+    if (!session) return;
+    try { unsaved = (await api.setSession(session)) === false; } catch { unsaved = true; }
+  }
+  // One renewal at a time: two at once would spend the same refresh token twice.
+  function refresh() {
+    if (refreshing) return refreshing;
+    refreshing = (async () => {
+      const token = session && session.refresh_token;
+      if (!token) throw new Error(t('Not signed in'));
+      try { await keep(await raw('/auth/v1/token?grant_type=refresh_token', { method: 'POST', body: { refresh_token: token }, auth: false })); }
+      catch (e) {
+        if (e.status === 400 || e.status === 401) {
+          await signOut(true);
+          // Say so, instead of quietly stopping: nothing syncs until the person signs in again.
+          try { if (window.daybook && window.daybook.notify) window.daybook.notify({ title: 'Yliop', body: t('Yliop was signed out of your account. Sign in again so it syncs with your other devices.'), hash: 'people' }).catch(() => {}); } catch {}
+        }
+        throw e;
+      }
+    })().finally(() => { refreshing = null; });
+    return refreshing;
   }
 
   // ---------- account ----------
   async function init() {
     if (!configured) { setStatus('off'); return; }
     session = await api.getSession();
-    if (session && session.user) { Store.setSync({ userId: session.user.id }); setStatus('ok'); syncSoon(200); }
+    if (session && session.user) { Store.setSync({ userId: session.user.id }); setStatus('ok'); register(); syncSoon(200); }
     else { session = null; setStatus('signed-out'); }
     Store.on((what) => { if (what && typeof what === 'object') syncSoon(2500); });
     setInterval(() => { if (session) syncSoon(0); }, 45000);
     window.addEventListener('focus', () => { if (session) syncSoon(300); });
+    window.addEventListener('yliop:unlocked', () => { if (session) { saveSession(); syncSoon(300); } });
     window.addEventListener('online', () => { if (session) syncSoon(300); });
   }
   async function afterSignIn(s) {
@@ -63,6 +90,7 @@ window.Cloud = (() => {
     if (prev && prev !== session.user.id) { Store.dropForeign(session.user.id); Store.setSync({ lastPull: null }); }
     Store.setSync({ userId: session.user.id, lastPull: prev === session.user.id ? Store.sync().lastPull : null });
     Store.claimLocal(session.user.id); // what you made before signing in becomes yours in the cloud
+    register();
     setStatus('ok');
     await syncNow();
   }
@@ -128,6 +156,7 @@ window.Cloud = (() => {
     try { if (session && !silent) await raw('/auth/v1/logout', { method: 'POST' }); } catch {}
     const uid = session && session.user.id;
     session = null; await api.clearSession();
+    if (uid && !silent && api.profiles) api.profiles.left(uid).catch(() => {});
     if (uid) Store.dropForeign(uid);             // things others shared leave with the account
     Store.setSync({ lastPull: null });
     people = [];
@@ -143,6 +172,8 @@ window.Cloud = (() => {
   function syncSoon(ms) { if (!session) return; clearTimeout(timer); timer = setTimeout(syncNow, ms); }
   async function syncNow() {
     if (!session) return;
+    if (locked()) return;          // nothing goes in or out while Yliop is locked; it syncs on unlock
+    if (unsaved) await saveSession();
     if (syncing) { again = true; return syncing; }
     syncing = (async () => {
       setStatus('syncing');
@@ -244,7 +275,7 @@ window.Cloud = (() => {
     if (!session) return [];
     const since = new Date(Date.now() - 14 * 864e5).toISOString();
     // until the table exists in Supabase (404), there are simply no emails to show
-    try { return (await req('/rest/v1/email_digest?select=id,thread_id,subject,sender,received_at,summary,tag,gmail_url&seen=eq.false&received_at=gte.' + encodeURIComponent(since) + '&order=received_at.desc&limit=20')) || []; }
+    try { return (await req('/rest/v1/email_digest?select=id,thread_id,subject,sender,received_at,summary,tag,gmail_url,account&seen=eq.false&received_at=gte.' + encodeURIComponent(since) + '&order=received_at.desc&limit=20')) || []; }
     catch (e) { if (e.status === 404) return []; throw e; }
   }
   // The email behind an event (its Gmail thread id), with its text when the assistant saved it.

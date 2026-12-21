@@ -24,10 +24,12 @@ window.Mail = (() => {
     if (!signedIn()) return `<p class="muted">${esc(t('Sign in to Yliop (Settings) to see the summaries of your important emails here.'))}</p>`;
     if (list === null) return `<p class="muted">${esc(loading ? t('Loading…') : error || t('Loading…'))}</p>`;
     if (!list.length) return `<p class="muted">${esc(error || t('No important emails right now.'))}</p>`;
+    // With emails from more than one inbox, each row says which inbox it came to.
+    const many = new Set(list.map(m => m.account || '')).size > 1;
     return `<ul class="events mails">${list.map(m => {
       const open = m.id === openId, url = safeUrl(m.gmail_url);
       return `<li class="ml${open ? ' open' : ''}" data-ml="${esc(m.id)}">
-        <button class="ml-head" aria-expanded="${open}" data-ml-toggle><span class="dot" style="background:${colorOf(m.tag)}"></span><span class="ev-t">${esc(m.subject || t('(no subject)'))}<small>${esc(m.sender)}${m.tag ? ' · ' + esc(m.tag) : ''}</small></span><span class="ev-w">${esc(when(m.received_at))}</span></button>
+        <button class="ml-head" aria-expanded="${open}" data-ml-toggle><span class="dot" style="background:${colorOf(m.tag)}"></span><span class="ev-t">${esc(m.subject || t('(no subject)'))}<small>${esc(m.sender)}${m.tag ? ' · ' + esc(m.tag) : ''}${many ? ' · ' + esc(m.account || t('Main inbox')) : ''}</small></span><span class="ev-w">${esc(when(m.received_at))}</span></button>
         ${open ? `<div class="ml-body"><p>${esc(m.summary || t('No summary.'))}</p><div class="ml-act">${url ? `<button class="btn pri" data-ml-gmail>${icon('open')}${esc(t('Open in Gmail'))}</button>` : ''}<button class="btn" data-ml-seen>${icon('check')}${esc(t('Seen'))}</button></div></div>` : ''}</li>`;
     }).join('')}</ul>`;
   }

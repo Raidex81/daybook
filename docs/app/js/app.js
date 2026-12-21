@@ -94,8 +94,10 @@
   function renderSync() {
     const pill = $('#sync-pill'), txt = $('#sync-text');
     const st = Cloud.status();
-    pill.className = 'sync-pill ' + ({ ok: 'on', syncing: 'busy', error: 'err' }[st] || '');
-    txt.textContent = st === 'off' ? t('On this computer') : st === 'signed-out' ? t('Sign in to share') : st === 'syncing' ? t('Syncing…') : st === 'error' ? t('Offline — saved here') : t('Synced');
+    // Signed out on a device that was signed in before: show it in red, nothing syncs until sign-in.
+    const lost = st === 'signed-out' && !!Store.sync().userId;
+    pill.className = 'sync-pill ' + (lost ? 'err' : ({ ok: 'on', syncing: 'busy', error: 'err' }[st] || ''));
+    txt.textContent = st === 'off' ? t('On this computer') : lost ? t('Signed out — sign in again') : st === 'signed-out' ? t('Sign in to share') : st === 'syncing' ? t('Syncing…') : st === 'error' ? t('Offline — saved here') : t('Synced');
     pill.title = Cloud.statusMsg();
   }
 
@@ -241,6 +243,11 @@
       if (Lock.state().locked) { I18N.lang = I18N.detect(); await Lock.show(); }
     }
     await Store.init();
+    // Just switched to an empty diary to add another Yliop account: go straight to signing in.
+    if (sessionStorage.getItem('yliop:add-account')) {
+      sessionStorage.removeItem('yliop:add-account');
+      if (!Store.sync().userId) { Store.setSettings({ setupDone: true, cloudFirst: true }); location.hash = 'people'; }
+    }
     if (window.News) News.start();
     if (window.daybook.lock) Lock.startIdle();
     Cloud.on(() => { renderSync(); if (current === 'people' && !typing()) schedule(); });
