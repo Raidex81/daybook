@@ -1,7 +1,9 @@
 // Google Calendar connection for Yliop (runs in the main process).
 // OAuth 2.0 for installed apps: the person signs in in their own browser, Google redirects to a
-// one-time local address (127.0.0.1), and Yliop keeps only the refresh token, encrypted with the
+// one-time local address (127.0.0.1), and Yliop keeps only the refresh tokens, encrypted with the
 // system keychain. Calendar calls go straight from this process to Google's API.
+// Several Google accounts can be connected at once (work, personal, a project…); every call names
+// the account it is for by its email. The first account connected is the main one.
 'use strict';
 const { shell, safeStorage, net, app } = require('electron');
 const http = require('http');
@@ -25,17 +27,31 @@ function readConfig() {
     return c.clientId && c.clientSecret ? c : null;
   } catch { return null; }
 }
-function loadTokens() {
+// google.bin holds { accounts: [{ email, refresh_token, access_token, expires_at, scope }] }.
+// Versions before 1.16 kept one account as a bare object; it is read as a list of one.
+function loadAccounts() {
   try {
     const buf = fs.readFileSync(TOKEN_FILE());
-    return JSON.parse(safeStorage.isEncryptionAvailable() ? safeStorage.decryptString(buf) : buf.toString('utf8'));
-  } catch { return null; }
+    const o = JSON.parse(safeStorage.isEncryptionAvailable() ? safeStorage.decryptString(buf) : buf.toString('utf8'));
+    const list = o && Array.isArray(o.accounts) ? o.accounts : (o && o.refresh_token ? [o] : []);
+    return list.filter(a => a && a.refresh_token);
+  } catch { return []; }
 }
-function saveTokens(t) {
-  const text = JSON.stringify(t);
+function saveAccounts() {
+  if (!accounts.length) { try { fs.unlinkSync(TOKEN_FILE()); } catch {} return; }
+  const text = JSON.stringify({ accounts });
   fs.writeFileSync(TOKEN_FILE(), safeStorage.isEncryptionAvailable() ? safeStorage.encryptString(text) : Buffer.from(text, 'utf8'));
 }
-let tokens = null;
+let accounts = null;
+const all = () => (accounts || (accounts = loadAccounts()));
+const norm = (e) => String(e || '').trim().toLowerCase();
+// The account a call is for: the one with this email, or the main (first) one.
+function account(email) {
+  const list = all();
+  const a = email ? list.find(x => norm(x.email) === norm(email)) : list[0];
+  if (!a) throw Object.assign(new Error(email ? 'This Google account is not connected.' : 'Not connected to Google Calendar.'), { code: 'not_connected' });
+  return a;
+}
 const b64url = (buf) => buf.toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 
 async function tokenRequest(params) {
@@ -49,9 +65,9 @@ async function tokenRequest(params) {
 }
 
 function status() {
-  const cfg = readConfig();
-  if (!tokens) tokens = loadTokens();
-  return { configured: !!cfg, connected: !!(tokens && tokens.refresh_token), email: tokens && tokens.email || '', files: !!(tokens && /drive\.file/.test(tokens.scope || '')) };
+  const cfg = readConfig(), list = all();
+  const acc = list.map(a => ({ email: a.email || '', files: /drive\.file/.test(a.scope || '') }));
+  return { configured: !!cfg, connected: list.length > 0, email: acc[0] ? acc[0].email : '', files: !!(acc[0] && acc[0].files), accounts: acc };
 }
 
 // Opens Google sign-in in the default browser and waits (up to 5 minutes) for the redirect.
@@ -75,8 +91,11 @@ function connect(pageText) {
         const t = await tokenRequest({ code: u.searchParams.get('code'), client_id: cfg.clientId, client_secret: cfg.clientSecret, redirect_uri: `http://127.0.0.1:${redirectPort}/callback`, grant_type: 'authorization_code', code_verifier: verifier });
         let email = '';
         try { if (t.id_token) email = JSON.parse(Buffer.from(t.id_token.split('.')[1], 'base64').toString('utf8')).email || ''; } catch {}
-        tokens = { refresh_token: t.refresh_token, access_token: t.access_token, expires_at: Date.now() + (t.expires_in - 60) * 1000, email, scope: t.scope || '' };
-        saveTokens(tokens);
+        const fresh = { refresh_token: t.refresh_token, access_token: t.access_token, expires_at: Date.now() + (t.expires_in - 60) * 1000, email, scope: t.scope || '' };
+        // The same account signed in again replaces its old entry (and keeps its place in the list).
+        const list = all(), i = list.findIndex(a => norm(a.email) === norm(email));
+        if (i >= 0) list[i] = fresh; else list.push(fresh);
+        saveAccounts();
         resolve(status());
       } catch (e) { reject(e); }
     });
@@ -87,41 +106,49 @@ function connect(pageText) {
       const url = 'https://accounts.google.com/o/oauth2/v2/auth?' + new URLSearchParams({
         client_id: cfg.clientId, redirect_uri: `http://127.0.0.1:${redirectPort}/callback`, response_type: 'code',
         scope: SCOPES.join(' '), code_challenge: challenge, code_challenge_method: 'S256',
-        access_type: 'offline', prompt: 'consent', state
+        access_type: 'offline', prompt: 'consent select_account', state
       }).toString();
       shell.openExternal(url);
     });
   });
 }
 
-async function disconnect() {
-  if (!tokens) tokens = loadTokens();
-  if (tokens && tokens.refresh_token) {
-    try { await net.fetch('https://oauth2.googleapis.com/revoke?token=' + encodeURIComponent(tokens.refresh_token), { method: 'POST' }); } catch {}
+// Disconnects one account (by email), or every account when no email is given.
+async function disconnect(email) {
+  const list = all();
+  const gone = email ? list.filter(a => norm(a.email) === norm(email)) : list.slice();
+  for (const a of gone) {
+    try { await net.fetch('https://oauth2.googleapis.com/revoke?token=' + encodeURIComponent(a.refresh_token), { method: 'POST' }); } catch {}
   }
-  tokens = null;
-  try { fs.unlinkSync(TOKEN_FILE()); } catch {}
+  accounts = list.filter(a => !gone.includes(a));
+  saveAccounts();
   return status();
 }
 
-async function accessToken() {
-  if (!tokens) tokens = loadTokens();
-  if (!tokens || !tokens.refresh_token) throw Object.assign(new Error('Not connected to Google Calendar.'), { code: 'not_connected' });
-  if (tokens.access_token && Date.now() < tokens.expires_at) return tokens.access_token;
+// One renewal per account at a time.
+const renewing = new Map();
+async function accessToken(email) {
+  const a = account(email);
+  if (a.access_token && Date.now() < a.expires_at) return a.access_token;
+  if (renewing.has(a)) return renewing.get(a);
   const cfg = readConfig();
-  try {
-    const t = await tokenRequest({ client_id: cfg.clientId, client_secret: cfg.clientSecret, refresh_token: tokens.refresh_token, grant_type: 'refresh_token' });
-    tokens.access_token = t.access_token; tokens.expires_at = Date.now() + (t.expires_in - 60) * 1000;
-    saveTokens(tokens);
-    return tokens.access_token;
-  } catch (e) {
-    if (e.code === 'invalid_grant') { tokens = null; try { fs.unlinkSync(TOKEN_FILE()); } catch {} e.code = 'reconnect'; e.message = 'Google asked to sign in again.'; }
-    throw e;
-  }
+  const job = (async () => {
+    try {
+      const t = await tokenRequest({ client_id: cfg.clientId, client_secret: cfg.clientSecret, refresh_token: a.refresh_token, grant_type: 'refresh_token' });
+      a.access_token = t.access_token; a.expires_at = Date.now() + (t.expires_in - 60) * 1000;
+      saveAccounts();
+      return a.access_token;
+    } catch (e) {
+      if (e.code === 'invalid_grant') { accounts = all().filter(x => x !== a); saveAccounts(); e.code = 'reconnect'; e.message = `Google asked ${a.email || 'this account'} to sign in again.`; }
+      throw e;
+    } finally { renewing.delete(a); }
+  })();
+  renewing.set(a, job);
+  return job;
 }
 
-async function call(method, url, body) {
-  const tok = await accessToken();
+async function call(acct, method, url, body) {
+  const tok = await accessToken(acct);
   const res = await net.fetch(url, { method, headers: { Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
   if (res.status === 204 || res.status === 410) return null; // deleted / already gone
   const json = await res.json().catch(() => ({}));
@@ -130,16 +157,16 @@ async function call(method, url, body) {
 }
 const cal = (id) => encodeURIComponent(id || 'primary');
 
-async function calendars() {
-  const r = await call('GET', `${API}/users/me/calendarList?minAccessRole=writer&maxResults=100`);
+async function calendars(acct) {
+  const r = await call(acct, 'GET', `${API}/users/me/calendarList?minAccessRole=writer&maxResults=100`);
   return (r.items || []).map(c => ({ id: c.id, name: c.summaryOverride || c.summary, primary: !!c.primary, color: c.backgroundColor }));
 }
-async function listEvents(calendarId, timeMin, timeMax) {
+async function listEvents(acct, calendarId, timeMin, timeMax) {
   const out = []; let pageToken = '';
   for (let guard = 0; guard < 20; guard++) {
     const q = new URLSearchParams({ timeMin, timeMax, singleEvents: 'true', showDeleted: 'true', maxResults: '2500', orderBy: 'startTime' });
     if (pageToken) q.set('pageToken', pageToken);
-    const r = await call('GET', `${API}/calendars/${cal(calendarId)}/events?${q}`);
+    const r = await call(acct, 'GET', `${API}/calendars/${cal(calendarId)}/events?${q}`);
     out.push(...(r.items || []));
     if (!r.nextPageToken) break; pageToken = r.nextPageToken;
   }
@@ -149,15 +176,14 @@ async function listEvents(calendarId, timeMin, timeMax) {
   }));
 }
 // supportsAttachments lets Yliop add and remove files on an event without Google dropping them.
-const insertEvent = (calendarId, ev) => call('POST', `${API}/calendars/${cal(calendarId)}/events?supportsAttachments=true`, ev);
-const patchEvent = (calendarId, id, ev) => call('PATCH', `${API}/calendars/${cal(calendarId)}/events/${encodeURIComponent(id)}?supportsAttachments=true`, ev);
+const insertEvent = (acct, calendarId, ev) => call(acct, 'POST', `${API}/calendars/${cal(calendarId)}/events?supportsAttachments=true`, ev);
+const patchEvent = (acct, calendarId, id, ev) => call(acct, 'PATCH', `${API}/calendars/${cal(calendarId)}/events/${encodeURIComponent(id)}?supportsAttachments=true`, ev);
 
 // Uploads one file into the person's Google Drive (only visible to Yliop through drive.file) and
 // returns the link Google Calendar uses for event attachments.
-async function uploadFile(filePath, name, mime) {
-  const st = status();
-  if (!st.files) throw Object.assign(new Error('Reconnect Google Calendar to send attachments.'), { code: 'no_files_scope' });
-  const tok = await accessToken();
+async function uploadFile(acct, filePath, name, mime) {
+  if (!/drive\.file/.test(account(acct).scope || '')) throw Object.assign(new Error('Reconnect Google Calendar to send attachments.'), { code: 'no_files_scope' });
+  const tok = await accessToken(acct);
   const boundary = 'yliop' + crypto.randomBytes(12).toString('hex');
   const meta = JSON.stringify({ name, mimeType: mime || 'application/octet-stream' });
   const body = Buffer.concat([
@@ -172,6 +198,8 @@ async function uploadFile(filePath, name, mime) {
   if (!res.ok) { const e = new Error((json.error && json.error.message) || ('Google Drive ' + res.status)); e.status = res.status; throw e; }
   return { driveId: json.id, url: json.webViewLink || `https://drive.google.com/open?id=${json.id}`, mime: json.mimeType || mime || '' };
 }
-const deleteEvent = (calendarId, id) => call('DELETE', `${API}/calendars/${cal(calendarId)}/events/${encodeURIComponent(id)}`);
+const deleteEvent = (acct, calendarId, id) => call(acct, 'DELETE', `${API}/calendars/${cal(calendarId)}/events/${encodeURIComponent(id)}`);
 
-module.exports = { status, connect, disconnect, calendars, listEvents, insertEvent, patchEvent, deleteEvent, uploadFile };
+// After switching Yliop accounts, read the (other) account's Google sign-ins again.
+const reset = () => { accounts = null; renewing.clear(); };
+module.exports = { reset, status, connect, disconnect, calendars, listEvents, insertEvent, patchEvent, deleteEvent, uploadFile };

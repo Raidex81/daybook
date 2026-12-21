@@ -127,6 +127,8 @@ The anon key is meant to be public. It is safe to build into the installer becau
 
 Settings › Google Calendar › **Connect**. Yliop plans go to the chosen Google calendar, and Google events come into Yliop (from 2 months back to a year ahead). Changes are copied both ways every few minutes.
 
+**Several Google accounts.** Settings › Google Calendar › **Add another Google account** connects more accounts (work, personal, a project…). Events from all of them show in Yliop together, each account in its own colour; each account has its own calendar choice and switches. New plans go to the account marked *New plans go here*, or to the one chosen in the plan's **Google account** field. Plans linked before 1.16 belong to the first account.
+
 **Attachments.** A plan can carry files (Edit plan › Attachments › Add file). Yliop keeps its own copy, so the original can be moved or deleted. When Google Calendar is connected, the file is also uploaded to the person's Google Drive and attached to the event; files attached in Google Calendar show up in Yliop and open in the web browser. Programs and scripts (.exe, .bat, .js…) and files over 25 MB are refused. Yliop only sees the Drive files it uploaded itself (`drive.file` permission). People who connected before version 1.4.0 see "Connect again" once in Settings, to give that permission.
 
 One-time setup by the app owner, in Google Cloud Console (console.cloud.google.com):
@@ -139,6 +141,10 @@ One-time setup by the app owner, in Google Cloud Console (console.cloud.google.c
 
 Note: while the Google app is in *Testing*, Google asks people to connect again every 7 days. To remove that limit, publish the app in Google Auth Platform › Audience. Because calendar access is a sensitive permission, Google then reviews it (privacy policy and a short description needed).
 
+## Several Yliop accounts on one computer
+
+**People & sharing › Yliop accounts on this computer › Add another account** opens an empty diary to sign in to another account. Every account keeps its own diary, sign-in, Google accounts, backups and attachments, and stays signed in, so **Switch** changes account with one click and no password. The account in use has its files in the usual place; the others wait, encrypted as always, in `%APPDATA%\Daybook\profiles\`. **×** removes a waiting account from the computer (its diary stays in the cloud). Forgetting the PIN removes every account from the computer.
+
 ## Important emails on the home screen
 
 The home screen has an **Important emails** card. Each row is one important email (school, bank,
@@ -147,7 +153,7 @@ opens that email only if you want to, and **Seen** removes it from the card.
 
 The summaries are written by Alfredo's email assistant into the `email_digest` table of the Yliop
 Supabase project (`supabase/migrations/003_email_digest.sql`). Yliop never reads Gmail itself and
-needs no Gmail permission. Row Level Security lets each account read only its own rows and change
+needs no Gmail permission. Emails sent to another of your addresses (for example one forwarded into the main inbox) carry that address in the `account` column, and the card shows it under each email when more than one inbox appears (`supabase/migrations/006_email_digest_account.sql`). Row Level Security lets each account read only its own rows and change
 only the "seen" mark; only the assistant (service role) can add rows. You must be signed in to Yliop
 for the card to show emails; it shows the last 14 days and refreshes every 10 minutes.
 

@@ -189,6 +189,80 @@ function encryptOldFiles() {
   }
 }
 
+// ---------- Several Yliop accounts on one computer ----------
+// Each account keeps its own diary, sign-in, Google accounts, backups and attachments. The account
+// in use has its files in the usual place; the others wait in profiles/<user id>/. Switching moves
+// the two sets of files (a rename on the same disk, nothing is copied or rewritten) and reloads the
+// window, so each account stays signed in and nobody types a password to switch.
+const PROFILE_DIR = () => path.join(app.getPath('userData'), 'profiles');
+const PROFILES_FILE = () => path.join(app.getPath('userData'), 'profiles.bin');
+const PROFILE_FILES = ['daybook-data.json', 'session.bin', 'google.bin', 'backups', 'attachments'];
+const KEY_RE = /^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|local)$/;
+let switching = false;
+function readProfiles() {
+  try { const o = JSON.parse(unseal(fs.readFileSync(PROFILES_FILE(), 'utf8'))); if (o && Array.isArray(o.list)) return o; } catch {}
+  return { active: null, list: [] };
+}
+const writeProfiles = (o) => writeAtomic(PROFILES_FILE(), seal(JSON.stringify(o)));
+const cut = (v, n) => String(v || '').slice(0, n);
+handle('profiles:list', () => { const o = readProfiles(); return { active: o.active, list: o.list.map(x => ({ key: x.key, email: x.email, name: x.name })) }; });
+// The account signed in right now says who it is, so it can be switched back to later.
+handle('profiles:register', (_e, who) => {
+  if (!who || !KEY_RE.test(String(who.key)) || who.key === 'local') return false;
+  const o = readProfiles(), e = { key: who.key, email: cut(who.email, 320), name: cut(who.name, 120) };
+  const i = o.list.findIndex(x => x.key === e.key);
+  if (i >= 0) o.list[i] = e; else o.list.push(e);
+  // A diary that was in use without an account becomes this account's.
+  o.list = o.list.filter(x => x.key !== 'local' || fs.existsSync(path.join(PROFILE_DIR(), 'local')));
+  o.active = e.key; writeProfiles(o); return true;
+});
+// Signed out by hand: this diary stays here, no longer tied to that account.
+handle('profiles:left', (_e, key) => {
+  const o = readProfiles();
+  if (o.active === key) { o.active = null; o.list = o.list.filter(x => x.key !== key); writeProfiles(o); }
+  return true;
+});
+function moveSet(fromDir, toDir) {
+  fs.mkdirSync(toDir, { recursive: true });
+  for (const f of PROFILE_FILES) {
+    const a = path.join(fromDir, f), b = path.join(toDir, f);
+    if (!fs.existsSync(a)) continue;
+    if (fs.existsSync(b)) fs.rmSync(b, { recursive: true, force: true });
+    fs.renameSync(a, b);
+  }
+}
+// key: an account in the list, or 'new' for an empty diary to sign in to another account.
+handle('profiles:switch', (_e, key) => {
+  key = String(key || '');
+  const o = readProfiles(), cur = o.active || 'local';
+  if (key !== 'new' && (!KEY_RE.test(key) || !o.list.some(x => x.key === key))) throw new Error('Unknown account');
+  if (key === cur) return false;
+  const home = app.getPath('userData');
+  switching = true;
+  try {
+    // Put the current account's files away, then bring the chosen account's files in.
+    moveSet(home, path.join(PROFILE_DIR(), cur));
+    if (cur === 'local' && !o.list.some(x => x.key === 'local')) o.list.push({ key: 'local', email: '', name: '' });
+    if (key !== 'new') { const dir = path.join(PROFILE_DIR(), key); moveSet(dir, home); fs.rmSync(dir, { recursive: true, force: true }); }
+    if (key === 'local') o.list = o.list.filter(x => x.key !== 'local');
+    o.active = key === 'new' || key === 'local' ? null : key;
+    writeProfiles(o);
+  } catch (e) { switching = false; throw e; }
+  google.reset();
+  if (win && !win.isDestroyed()) {
+    win.webContents.once('did-finish-load', () => { switching = false; });
+    win.webContents.reloadIgnoringCache();
+  } else switching = false;
+  return true;
+});
+// Removes a waiting account (not the one in use) from this computer. Its diary stays in the cloud.
+handle('profiles:forget', (_e, key) => {
+  const o = readProfiles();
+  if (!KEY_RE.test(String(key)) || key === o.active) return false;
+  try { fs.rmSync(path.join(PROFILE_DIR(), key), { recursive: true, force: true }); } catch {}
+  o.list = o.list.filter(x => x.key !== key); writeProfiles(o); return true;
+});
+
 // ---------- Local data ----------
 handle('store:load', () => {
   if (!fs.existsSync(DATA_FILE())) return null;
@@ -200,6 +274,7 @@ handle('store:load', () => {
   }
 });
 handle('store:save', (_e, data) => {
+  if (switching) throw new Error('Switching accounts');
   const text = JSON.stringify(data);
   if (text.length > 200 * 1024 * 1024) throw new Error('Data too large');
   writeAtomic(DATA_FILE(), seal(text));
@@ -399,6 +474,7 @@ handle('lock:lock', () => { if (lockCfg) unlocked = false; if (!(widgetFeed && w
 handle('lock:reset', () => {
   for (const f of [DATA_FILE(), SESSION_FILE(), LOCK_FILE(), RECOVERY_FILE(), path.join(app.getPath('userData'), 'google.bin')]) { try { fs.unlinkSync(f); } catch {} }
   try { fs.rmSync(BACKUP_DIR(), { recursive: true, force: true }); } catch {}
+  try { fs.rmSync(PROFILE_DIR(), { recursive: true, force: true }); fs.unlinkSync(PROFILES_FILE()); } catch {}
   app.relaunch(); app.exit(0);
   return true;
 });
@@ -539,13 +615,15 @@ handle('update:install', () => { if (autoUpdater && updateState.state === 'ready
 const google = require('./google');
 handle('gcal:status', () => google.status());
 handle('gcal:connect', (_e, pageText) => google.connect(pageText || { ok: 'Yliop is connected to Google Calendar. You can close this tab.', fail: 'Google sign-in did not finish. Go back to Yliop and try again.' }));
-handle('gcal:disconnect', () => google.disconnect());
-handle('gcal:calendars', () => google.calendars());
-handle('gcal:list', (_e, calId, timeMin, timeMax) => google.listEvents(calId, timeMin, timeMax));
-handle('gcal:insert', (_e, calId, ev) => google.insertEvent(calId, ev));
-handle('gcal:patch', (_e, calId, id, ev) => google.patchEvent(calId, id, ev));
-handle('gcal:delete', (_e, calId, id) => google.deleteEvent(calId, id));
-handle('gcal:upload', (_e, rel, name, mime) => { const f = attPath(rel); if (!f || !fs.existsSync(f)) throw new Error('File not found.'); return google.uploadFile(f, cleanName(name), String(mime || '')); });
+handle('gcal:disconnect', (_e, acct) => google.disconnect(acct ? String(acct) : ''));
+// Every calendar call names its Google account (email); none means the main account.
+const gAcct = (a) => (typeof a === 'string' && a.length <= 320 ? a : '');
+handle('gcal:calendars', (_e, acct) => google.calendars(gAcct(acct)));
+handle('gcal:list', (_e, acct, calId, timeMin, timeMax) => google.listEvents(gAcct(acct), calId, timeMin, timeMax));
+handle('gcal:insert', (_e, acct, calId, ev) => google.insertEvent(gAcct(acct), calId, ev));
+handle('gcal:patch', (_e, acct, calId, id, ev) => google.patchEvent(gAcct(acct), calId, id, ev));
+handle('gcal:delete', (_e, acct, calId, id) => google.deleteEvent(gAcct(acct), calId, id));
+handle('gcal:upload', (_e, acct, rel, name, mime) => { const f = attPath(rel); if (!f || !fs.existsSync(f)) throw new Error('File not found.'); return google.uploadFile(gAcct(acct), f, cleanName(name), String(mime || '')); });
 
 // ---------- Attachments on plans ----------
 // Files the person adds are copied into Yliop's own folder, so moving or deleting the original

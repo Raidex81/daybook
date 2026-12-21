@@ -96,6 +96,15 @@ window.Files = {
 };
 
 // ---------- plan editor ----------
+// With more than one Google account connected: which account a plan goes to. A plan already in
+// Google Calendar stays in its account (shown, not changeable).
+function gacctField(p) {
+  const esc = U.esc, list = window.GCal ? GCal.emails() : [];
+  if (list.length < 2) return '';
+  if (p.gcal) { const a = GCal.linkAcct(p.gcal); return `<p class="small muted">${esc(t('In Google Calendar of {e}', { e: a }))}</p>`; }
+  const cur = GCal.targetOf({ data: p });
+  return `<label class="f">${esc(t('Google account'))}<select class="i" name="gacct">${list.map(e => `<option value="${esc(e)}" ${e === cur ? 'selected' : ''}>${esc(e)}</option>`).join('')}</select></label>`;
+}
 window.editPlan = function editPlan(plan, presetDate) {
   const esc = U.esc;
   const p = plan ? plan.data : { date: presetDate || U.iso(), time: '', end: '', color: D.COLORS[0], note: '' };
@@ -111,6 +120,7 @@ window.editPlan = function editPlan(plan, presetDate) {
       ${window.Reminders ? Reminders.planField(p.remind) : ''}
       ${plan ? '' : `<label class="f">${esc(t('Repeat'))}<select class="i" name="repeat"><option value="0">${esc(t('Does not repeat'))}</option><option value="w4">${esc(t('Every week, 4 times'))}</option><option value="w12">${esc(t('Every week, 12 times'))}</option><option value="m6">${esc(t('Every month, 6 times'))}</option><option value="m12">${esc(t('Every month, 12 times'))}</option></select></label>`}
       <label class="f">${esc(t('Colour'))}${UI.swatches(p.color)}</label>
+      ${gacctField(p)}
       <label class="f">${esc(t('Notes'))}<textarea class="i" name="note" maxlength="4000">${esc(p.note)}</textarea></label>
       <div class="f"><span>${esc(t('Attachments'))}</span><div class="chips" id="pf-files"></div>
         <div class="row"><button type="button" class="btn" data-add-file>${U.icon('clip')}${esc(t('Add file'))}</button></div>
@@ -139,6 +149,8 @@ window.editPlan = function editPlan(plan, presetDate) {
       e.preventDefault();
       const f = new FormData(e.target);
       const data = { date: f.get('date'), time: f.get('time') || '', end: f.get('end') || '', color: f.get('color') || D.COLORS[0], note: f.get('note') || '' };
+      const ga = f.get('gacct'); if (ga !== null) data.gacct = ga; else if (p.gacct) data.gacct = p.gacct;
+      if (p.gcal) data.gcal = p.gcal;
       const rm = f.get('remind'); if (rm !== null && rm !== '') data.remind = Number(rm); else if (plan) data.remind = '';
       if (files.length || (p.files && p.files.length)) data.files = files;
       saved = true;

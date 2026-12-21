@@ -37,6 +37,7 @@ contextBridge.exposeInMainWorld('daybook', {
     onLink: (cb) => { const fn = () => cb(); ipcRenderer.on('app:authlink', fn); return () => ipcRenderer.removeListener('app:authlink', fn); }
   },
   onNav: (cb) => { const fn = (_e, h) => cb(h); ipcRenderer.on('app:nav', fn); return () => ipcRenderer.removeListener('app:nav', fn); },
+  profiles: { list: call('profiles:list'), register: call('profiles:register'), left: call('profiles:left'), switchTo: call('profiles:switch'), forget: call('profiles:forget') },
   gcal: {
     status: call('gcal:status'), connect: call('gcal:connect'), disconnect: call('gcal:disconnect'),
     calendars: call('gcal:calendars'), list: call('gcal:list'), insert: call('gcal:insert'),

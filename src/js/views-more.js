@@ -311,6 +311,7 @@ V.people = {
         } catch (err) { msg.textContent = err.message; }
       };
       el.querySelector('[data-forgot]').onclick = () => Recover.start(f.email.value);
+      mountAccounts(el);
       return;
     }
     const people = Cloud.getPeople();
@@ -339,8 +340,41 @@ V.people = {
     el.querySelector('[data-chpw]').onclick = () => Recover.change();
     el.querySelector('[data-rename]').onclick = () => promptText(t('Change name'), '', u.name || Store.settings().name, async (v) => { try { await Cloud.setDisplayName(v); V.people.render(el); } catch (err) { U.toast(err.message); } });
     el.querySelector('[data-out]').onclick = async () => { if (await U.ask(t('Sign out?'), t('Your own things stay on this computer. Things others shared with you are removed until you sign in again.'), t('Sign out'))) Cloud.signOut(); };
+    mountAccounts(el);
   }
 };
+
+// Yliop accounts on this computer (PC only): each has its own diary and stays signed in, so
+// switching takes one click and no password.
+function mountAccounts(el) {
+  const P = window.daybook.profiles; if (!P) return;
+  const { esc, icon } = U;
+  const box = document.createElement('div'); box.className = 'card'; box.id = 'acc-card';
+  (el.querySelector('.stack') || el.querySelector('.cols') || el).appendChild(box);
+  P.list().then(({ active, list }) => {
+    if (!document.body.contains(box)) return;
+    const u = Cloud.user(), others = list.filter(x => x.key !== active);
+    if (!u && !others.length) { box.remove(); return; }
+    const label = (x) => x.key === 'local' ? t('Diary without an account') : (x.name ? `${x.name} · ${x.email}` : x.email);
+    box.innerHTML = `<h2>${icon('lock')} ${esc(t('Yliop accounts on this computer'))}</h2>
+      <p class="small muted">${esc(t('Each account has its own diary and stays signed in. Switch with one click, no password.'))}</p>
+      <ul class="checks">
+        ${u ? `<li><span class="t"><b>${esc(u.email)}</b> <span class="pill">${esc(t('In use'))}</span></span></li>` : ''}
+        ${others.map(x => `<li><span class="t">${esc(label(x))}</span><button class="btn" data-acc-go="${esc(x.key)}">${esc(t('Switch'))}</button><button class="icon-btn" data-acc-rm="${esc(x.key)}" title="${esc(t('Remove from this computer'))}" aria-label="${esc(t('Remove from this computer'))}">×</button></li>`).join('')}
+      </ul>
+      ${u ? `<div class="row"><button class="btn" data-acc-new>${icon('plus')}${esc(t('Add another account'))}</button></div>` : ''}`;
+    const go = async (key) => {
+      try { await Store.flush(); if (key === 'new') sessionStorage.setItem('yliop:add-account', '1'); await P.switchTo(key); }
+      catch (e) { sessionStorage.removeItem('yliop:add-account'); U.toast(e.message || String(e)); }
+    };
+    box.querySelectorAll('[data-acc-go]').forEach(b => b.onclick = () => go(b.dataset.accGo));
+    const add = box.querySelector('[data-acc-new]'); if (add) add.onclick = () => go('new');
+    box.querySelectorAll('[data-acc-rm]').forEach(b => b.onclick = async () => {
+      const x = list.find(y => y.key === b.dataset.accRm);
+      if (await U.ask(t('Remove {e} from this computer?', { e: x ? label(x) : '' }), x && x.key === 'local' ? t('This diary has no account, so it is deleted for good.') : t('Its diary stays in your Yliop account and comes back when you sign in again.'), t('Remove'))) { await P.forget(b.dataset.accRm); App.render(); }
+    });
+  }).catch(() => box.remove());
+}
 
 // The share dialog, opened from any share button.
 window.openShare = async function openShare(id) {
@@ -499,37 +533,53 @@ V.settings = {
 };
 
 function gcalCard() {
-  const { esc } = U; const g = GCal.status(), o = GCal.opts();
+  const { esc } = U; const g = GCal.status();
   if (!g.configured) return `<p class="muted">${esc(t('Google Calendar is not set up in this copy of Yliop yet.'))}</p>`;
   if (!g.connected) return `<p class="muted">${esc(t('Your Yliop plans appear in Google Calendar, and your Google events appear in Yliop. Changes on either side are copied to the other.'))}</p><button class="btn pri" data-gc-connect>${esc(t('Connect Google Calendar'))}</button><p class="small" id="gc-msg" role="status">${esc(GCal.lastError())}</p>`;
-  return `<p><b>${esc(t('Connected'))}</b>${g.email ? ' · ' + esc(g.email) : ''}</p>
-    <label class="f">${esc(t('Calendar'))}<select class="i" id="gc-cal"><option value="${esc(o.calendar)}">${esc(o.calendar === 'primary' ? t('Main calendar') : o.calendar)}</option></select></label>
-    <label class="choice" style="margin-top:10px"><input type="checkbox" id="gc-push" ${o.push ? 'checked' : ''}>${esc(t('Send my Yliop plans to Google Calendar'))}</label>
-    <label class="choice" style="margin-top:8px"><input type="checkbox" id="gc-pull" ${o.pull ? 'checked' : ''}>${esc(t('Bring Google Calendar events into Yliop'))}</label>
-    ${g.files ? '' : `<p class="small">${esc(t('To send attachments to Google Calendar, connect again once.'))} <button class="btn ghost" data-gc-connect>${esc(t('Connect again'))}</button></p>`}
+  const list = g.accounts || [], many = list.length > 1, main = GCal.mainAcct();
+  // One block per Google account: its calendar, what is copied, and its colour in Yliop.
+  const block = (a, i) => {
+    const o = GCal.opts(a.email);
+    return `<div class="gc-acct" data-gc-acct="${i}" style="border-left:4px solid ${esc(o.color)};padding:6px 0 6px 12px;margin:12px 0">
+      <p style="margin:0 0 6px"><b>${esc(a.email || t('Google account'))}</b>${many && a.email === main ? ` <span class="pill">${esc(t('New plans go here'))}</span>` : ''}</p>
+      <label class="f">${esc(t('Calendar'))}<select class="i" data-gc-cal><option value="${esc(o.calendar)}">${esc(o.calendar === 'primary' ? t('Main calendar') : o.calendar)}</option></select></label>
+      <label class="choice" style="margin-top:10px"><input type="checkbox" data-gc-push ${o.push ? 'checked' : ''}>${esc(t('Send my Yliop plans to Google Calendar'))}</label>
+      <label class="choice" style="margin-top:8px"><input type="checkbox" data-gc-pull ${o.pull ? 'checked' : ''}>${esc(t('Bring Google Calendar events into Yliop'))}</label>
+      ${many ? `<label class="f" style="margin-top:8px">${esc(t('Colour of its events'))}<input class="i" type="color" data-gc-color value="${esc(o.color)}" style="max-width:90px;padding:2px"></label>` : ''}
+      ${a.files ? '' : `<p class="small">${esc(t('To send attachments to Google Calendar, connect again once.'))} <button class="btn ghost" data-gc-connect>${esc(t('Connect again'))}</button></p>`}
+      <div class="row">${many && a.email !== main ? `<button class="btn ghost" data-gc-main>${esc(t('Send new plans here'))}</button>` : ''}<button class="btn ghost danger" data-gc-off>${esc(t('Disconnect'))}</button></div>
+    </div>`;
+  };
+  return `<p class="small muted">${esc(t('Events from every connected account show in Yliop together, each in its own colour. When you add a plan you can choose the account.'))}</p>
+    ${list.map(block).join('')}
     <p class="small muted" id="gc-msg" role="status">${esc(GCal.lastError() ? t('Sync problem: {e}', { e: GCal.lastError() }) : GCal.busy() ? t('Syncing…') : GCal.lastSync() ? t('Last synced at {t}', { t: GCal.lastSync() }) : '')}</p>
-    <div class="row"><button class="btn" data-gc-sync>${U.icon('sync')}${esc(t('Sync now'))}</button><button class="btn ghost danger" data-gc-off>${esc(t('Disconnect'))}</button></div>`;
+    <div class="row"><button class="btn" data-gc-sync>${U.icon('sync')}${esc(t('Sync now'))}</button><button class="btn" data-gc-connect>${U.icon('plus')}${esc(t('Add another Google account'))}</button></div>`;
 }
 function bindGcal(el) {
   const card = el.querySelector('#gcal-card'); if (!card) return;
   const msg = () => card.querySelector('#gc-msg');
-  const c = card.querySelector('[data-gc-connect]');
-  if (c) c.onclick = async () => { msg().textContent = t('Finish signing in in your web browser…'); try { await GCal.connect(); App.render(); } catch (e) { msg().textContent = e.message; } };
+  card.querySelectorAll('[data-gc-connect]').forEach(c => c.onclick = async () => { msg().textContent = t('Finish signing in in your web browser…'); try { await GCal.connect(); App.render(); } catch (e) { msg().textContent = e.message; } });
   const s = card.querySelector('[data-gc-sync]'); if (s) s.onclick = () => { msg().textContent = t('Syncing…'); GCal.syncNow().then(() => App.render()); };
-  const off = card.querySelector('[data-gc-off]');
-  if (off) off.onclick = async () => { if (await U.ask(t('Disconnect Google Calendar?'), t('Your plans stay in Yliop and your events stay in Google. They just stop being copied.'), t('Disconnect'))) { await GCal.disconnect(); App.render(); } };
-  const set = (patch) => Store.setSettings({ gcal: Object.assign({}, GCal.opts(), patch) });
-  const p1 = card.querySelector('#gc-push'); if (p1) p1.onchange = () => set({ push: p1.checked });
-  const p2 = card.querySelector('#gc-pull'); if (p2) p2.onchange = () => set({ pull: p2.checked });
-  const sel = card.querySelector('#gc-cal');
-  if (sel) {
-    GCal.calendars().then(list => {
-      if (!document.body.contains(sel)) return;
-      const cur = GCal.opts().calendar;
-      sel.innerHTML = list.map(cal => `<option value="${U.esc(cal.primary ? 'primary' : cal.id)}" ${(cal.primary ? 'primary' : cal.id) === cur ? 'selected' : ''}>${U.esc(cal.name)}${cal.primary ? ' (' + U.esc(t('Main calendar')) + ')' : ''}</option>`).join('');
-    }).catch(() => {});
-    sel.onchange = () => { set({ calendar: sel.value }); GCal.syncNow(); };
-  }
+  const list = GCal.status().accounts || [];
+  card.querySelectorAll('[data-gc-acct]').forEach(box => {
+    const a = list[+box.dataset.gcAcct]; if (!a) return;
+    const set = (patch) => GCal.setOpts(a.email, patch);
+    const off = box.querySelector('[data-gc-off]');
+    if (off) off.onclick = async () => { if (await U.ask(t('Disconnect {e}?', { e: a.email || 'Google' }), t('Your plans stay in Yliop and your events stay in Google. They just stop being copied.'), t('Disconnect'))) { await GCal.disconnect(a.email); App.render(); } };
+    const mainBtn = box.querySelector('[data-gc-main]'); if (mainBtn) mainBtn.onclick = () => { GCal.setMain(a.email); App.render(); };
+    const p1 = box.querySelector('[data-gc-push]'); if (p1) p1.onchange = () => set({ push: p1.checked });
+    const p2 = box.querySelector('[data-gc-pull]'); if (p2) p2.onchange = () => set({ pull: p2.checked });
+    const col = box.querySelector('[data-gc-color]'); if (col) col.onchange = () => { if (/^#[0-9a-f]{6}$/i.test(col.value)) { set({ color: col.value }); App.render(); } };
+    const sel = box.querySelector('[data-gc-cal]');
+    if (sel) {
+      GCal.calendars(a.email).then(cals => {
+        if (!document.body.contains(sel)) return;
+        const cur = GCal.opts(a.email).calendar;
+        sel.innerHTML = cals.map(cal => `<option value="${U.esc(cal.primary ? 'primary' : cal.id)}" ${(cal.primary ? 'primary' : cal.id) === cur ? 'selected' : ''}>${U.esc(cal.name)}${cal.primary ? ' (' + U.esc(t('Main calendar')) + ')' : ''}</option>`).join('');
+      }).catch(() => {});
+      sel.onchange = () => { set({ calendar: sel.value }); GCal.syncNow(); };
+    }
+  });
 }
 
 function updText() {
