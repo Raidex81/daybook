@@ -100,9 +100,9 @@ public class MainActivity extends FragmentActivity {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest req) {
                 Uri u = req.getUrl();
-                if (u.toString().startsWith(HOME)) return false;          // Yliop itself
-                try { startActivity(new Intent(Intent.ACTION_VIEW, u)); } catch (Exception ignored) { }
-                return true;                                              // everything else: the browser
+                if (isYliop(u)) return false;                             // Yliop itself
+                if (req.isForMainFrame()) openOutside(u);                 // everything else: the browser
+                return true;
             }
         });
         web.setWebChromeClient(new WebChromeClient() {
@@ -121,7 +121,8 @@ public class MainActivity extends FragmentActivity {
             WebViewCompat.addWebMessageListener(web, "YliopAndroid", Collections.singleton(ORIGIN),
                 (view, message, sourceOrigin, isMainFrame, reply) -> {
                     if (!isMainFrame || !ORIGIN.equals(sourceOrigin.toString().replaceAll("/$", ""))) return;
-                    runOnUiThread(() -> handle(message, reply));
+                    // the origin is shared by every raidex81.github.io page: answer only while Yliop itself is shown
+                    runOnUiThread(() -> { String at = web.getUrl(); if (at != null && isYliop(Uri.parse(at))) handle(message, reply); });
                 });
         }
 
@@ -131,6 +132,24 @@ public class MainActivity extends FragmentActivity {
 
         if (saved != null) web.restoreState(saved);
         else web.loadUrl(HOME + hashFrom(getIntent()));
+    }
+
+    // Yliop's own pages only: https, exactly this host and port, under /daybook/app/, no ".." tricks
+    static boolean isYliop(Uri u) {
+        if (u == null || !"https".equals(u.getScheme()) || !"raidex81.github.io".equals(u.getHost())
+                || u.getPort() != -1 || u.getUserInfo() != null) return false;
+        String raw = u.getEncodedPath();
+        if (raw == null || raw.contains("..") || raw.toLowerCase(java.util.Locale.ROOT).contains("%2e") || raw.contains("\\")) return false;
+        return raw.equals("/daybook/app") || raw.startsWith("/daybook/app/");
+    }
+
+    // links leave the app only for the web, e-mail and phone numbers, and only to an app that opens browsable links
+    private void openOutside(Uri u) {
+        String sc = u.getScheme();
+        if (sc == null || !(sc.equals("https") || sc.equals("http") || sc.equals("mailto") || sc.equals("tel"))) return;
+        Intent i = new Intent(Intent.ACTION_VIEW, u).addCategory(Intent.CATEGORY_BROWSABLE);
+        i.setComponent(null); i.setSelector(null);
+        try { startActivity(i); } catch (Exception ignored) { }
     }
 
     private String hashFrom(Intent i) {
